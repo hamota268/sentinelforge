@@ -26,9 +26,13 @@ SentinelForge implements five distinct status classifications:
 
 The detection window is defined as:
 
-$$\text{Window Start} = \text{Start Time} - \text{Grace Period}$$
+$$
+\text{Window Start} = \text{Start Time} - \text{Grace Period}
+$$
 
-$$\text{Window End} = \text{End Time} + \text{Detection Window} + \text{Grace Period}$$
+$$
+\text{Window End} = \text{End Time} + \text{Detection Window} + \text{Grace Period}
+$$
 
 - **Default detection window**: 300 seconds (5 minutes)
 - **Default grace period**: 60 seconds (1 minute)
@@ -39,7 +43,9 @@ $$\text{Window End} = \text{End Time} + \text{Detection Window} + \text{Grace Pe
 
 Detection latency measures the delay between adversary action execution and defensive alert generation:
 
-$$\text{Detection Latency} = \text{Timestamp}_{\text{First Matching Alert}} - \text{Timestamp}_{\text{Simulation Start}}$$
+$$
+\text{Detection Latency} = \text{Timestamp}_{\text{First Matching Alert}} - \text{Timestamp}_{\text{Simulation Start}}
+$$
 
 - Latency is stored in floating-point seconds.
 - Latency is only calculated when the alert timestamp follows the simulation start. If an alert precedes the simulation (e.g. historical log drift), latency is recorded as `N/A` to avoid false metrics.
@@ -48,7 +54,9 @@ $$\text{Detection Latency} = \text{Timestamp}_{\text{First Matching Alert}} - \t
 
 ## 5. Metrics & Scoring
 
-$$\text{Detection Rate} = \frac{\text{DETECTED}}{\text{DETECTED} + \text{NOT\_DETECTED}} \times 100$$
+$$
+\text{Detection Rate} = \frac{\text{DETECTED}}{\text{DETECTED} + \text{NOT}\_\text{DETECTED}} \times 100
+$$
 
 - Inconclusive, Error, and Skipped runs are explicitly excluded from the denominator.
 - Both the percentage and the underlying fraction ($X / Y$) are displayed in reports for audit transparency.
