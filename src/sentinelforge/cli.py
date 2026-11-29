@@ -40,6 +40,26 @@ app.add_typer(report_app, name="report")
 app.add_typer(system_app, name="system")
 
 
+def version_callback(value: bool):
+    if value:
+        console.print("[blue]SentinelForge[/blue] v0.1.0")
+        raise typer.Exit()
+
+
+@app.callback()
+def main_callback(
+    version: bool | None = typer.Option(
+        None,
+        "--version",
+        "-v",
+        help="Show SentinelForge version and exit.",
+        callback=version_callback,
+        is_eager=True,
+    ),
+):
+    pass
+
+
 def _get_project_root() -> Path:
     """Find the project root."""
     from sentinelforge.core import get_project_root
