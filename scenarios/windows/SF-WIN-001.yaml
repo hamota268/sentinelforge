@@ -1,0 +1,41 @@
+id: SF-WIN-001
+name: System Information Discovery
+description: >
+  Executes hostname.exe to discover the system name. Maps to MITRE ATT&CK
+  T1082 (System Information Discovery). This is a low-risk, read-only
+  reconnaissance command commonly used by adversaries during the discovery phase.
+os: windows
+attack_mapping:
+  tactic: Discovery
+  technique_id: T1082
+  technique_name: System Information Discovery
+simulation_method: builtin
+risk_level: low
+prerequisites:
+  - Windows operating system
+  - Standard user privileges
+commands:
+  - command: hostname.exe
+    args: []
+    description: Retrieve the system hostname
+expected_telemetry:
+  source: sysmon
+  event_ids: [1]
+  process_names:
+    - hostname.exe
+detection_criteria:
+  siem_rule_ids:
+    - "92001"
+    - "92051"
+  alert_keywords:
+    - hostname
+    - system information discovery
+    - T1082
+  min_rule_level: 3
+timeout_seconds: 30
+cleanup: []
+review_status: reviewed
+version: "1.0"
+references:
+  - https://attack.mitre.org/techniques/T1082/
+  - https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/hostname

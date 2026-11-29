@@ -1,0 +1,9 @@
+# SentinelForge Default Configuration
+db_path: "data/sentinelforge.db"
+scenarios_dir: "scenarios"
+reports_dir: "reports"
+templates_dir: "templates"
+default_timeout: 30
+detection_window_seconds: 300
+grace_period_seconds: 60
+log_level: "INFO"

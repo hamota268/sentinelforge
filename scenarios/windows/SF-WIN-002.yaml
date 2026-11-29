@@ -1,0 +1,44 @@
+id: SF-WIN-002
+name: System Owner/User Discovery
+description: >
+  Executes whoami.exe to discover the current user identity. Maps to MITRE
+  ATT&CK T1033 (System Owner/User Discovery). This is a low-risk, read-only
+  command frequently observed in post-exploitation reconnaissance.
+os: windows
+attack_mapping:
+  tactic: Discovery
+  technique_id: T1033
+  technique_name: "System Owner/User Discovery"
+simulation_method: builtin
+risk_level: low
+prerequisites:
+  - Windows operating system
+  - Standard user privileges
+commands:
+  - command: whoami.exe
+    args: []
+    description: Display the current user name
+  - command: whoami.exe
+    args: ["/all"]
+    description: Display user SID, groups, and privileges
+expected_telemetry:
+  source: sysmon
+  event_ids: [1]
+  process_names:
+    - whoami.exe
+detection_criteria:
+  siem_rule_ids:
+    - "92002"
+    - "92052"
+  alert_keywords:
+    - whoami
+    - user discovery
+    - T1033
+  min_rule_level: 3
+timeout_seconds: 30
+cleanup: []
+review_status: reviewed
+version: "1.0"
+references:
+  - https://attack.mitre.org/techniques/T1033/
+  - https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/whoami

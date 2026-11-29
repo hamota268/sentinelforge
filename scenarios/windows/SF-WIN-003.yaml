@@ -1,0 +1,45 @@
+id: SF-WIN-003
+name: System Network Configuration Discovery
+description: >
+  Executes ipconfig.exe to discover network adapter configuration. Maps to
+  MITRE ATT&CK T1016 (System Network Configuration Discovery). This is a
+  low-risk, read-only command used by adversaries to understand the network
+  topology of a compromised host.
+os: windows
+attack_mapping:
+  tactic: Discovery
+  technique_id: T1016
+  technique_name: System Network Configuration Discovery
+simulation_method: builtin
+risk_level: low
+prerequisites:
+  - Windows operating system
+  - Standard user privileges
+commands:
+  - command: ipconfig.exe
+    args: []
+    description: Display basic network configuration
+  - command: ipconfig.exe
+    args: ["/all"]
+    description: Display detailed network configuration including DNS and DHCP
+expected_telemetry:
+  source: sysmon
+  event_ids: [1]
+  process_names:
+    - ipconfig.exe
+detection_criteria:
+  siem_rule_ids:
+    - "92003"
+    - "92053"
+  alert_keywords:
+    - ipconfig
+    - network configuration discovery
+    - T1016
+  min_rule_level: 3
+timeout_seconds: 30
+cleanup: []
+review_status: reviewed
+version: "1.0"
+references:
+  - https://attack.mitre.org/techniques/T1016/
+  - https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ipconfig

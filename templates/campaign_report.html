@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SentinelForge - Campaign Report</title>
+    <style>
+        :root {
+            --bg: #0d1117; --surface: #161b22; --border: #30363d;
+            --text: #e6edf3; --text-muted: #8b949e;
+            --green: #3fb950; --red: #f85149; --yellow: #d29922;
+            --blue: #58a6ff; --purple: #bc8cff;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            background: var(--bg); color: var(--text); line-height: 1.6; padding: 2rem;
+        }
+        .container { max-width: 1000px; margin: 0 auto; }
+        h1 { color: var(--blue); margin-bottom: 0.5rem; font-size: 1.8rem; }
+        h2 { color: var(--purple); margin: 1.5rem 0 0.75rem; font-size: 1.3rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
+        .subtitle { color: var(--text-muted); margin-bottom: 2rem; }
+        .card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem;
+        }
+        .metrics-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem; margin: 1rem 0;
+        }
+        .metric-box {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 8px; padding: 1rem; text-align: center;
+        }
+        .metric { font-size: 2rem; font-weight: 700; }
+        .metric-green { color: var(--green); }
+        .metric-red { color: var(--red); }
+        .metric-yellow { color: var(--yellow); }
+        .metric-blue { color: var(--blue); }
+        .metric-muted { color: var(--text-muted); }
+        .metric-label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; margin-top: 0.25rem; }
+        .badge {
+            display: inline-block; padding: 0.2rem 0.6rem; border-radius: 20px;
+            font-weight: 600; font-size: 0.75rem; text-transform: uppercase;
+        }
+        .badge-detected { background: rgba(63,185,80,0.15); color: var(--green); border: 1px solid var(--green); }
+        .badge-not-detected { background: rgba(248,81,73,0.15); color: var(--red); border: 1px solid var(--red); }
+        .badge-inconclusive { background: rgba(210,153,34,0.15); color: var(--yellow); border: 1px solid var(--yellow); }
+        .badge-error { background: rgba(248,81,73,0.15); color: var(--red); border: 1px solid var(--red); }
+        .badge-skipped { background: rgba(139,148,158,0.15); color: var(--text-muted); border: 1px solid var(--text-muted); }
+        table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; }
+        th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
+        th { color: var(--text-muted); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; }
+        .progress-bar {
+            height: 24px; background: var(--border); border-radius: 12px; overflow: hidden;
+            margin: 1rem 0; display: flex;
+        }
+        .progress-detected { background: var(--green); }
+        .progress-not-detected { background: var(--red); }
+        .progress-inconclusive { background: var(--yellow); }
+        .progress-other { background: var(--text-muted); }
+        .synthetic-banner {
+            background: rgba(210,153,34,0.1); border: 1px solid var(--yellow);
+            border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 1.5rem;
+            color: var(--yellow); font-weight: 600; text-align: center;
+        }
+        .footer { text-align: center; color: var(--text-muted); margin-top: 2rem; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🛡️ SentinelForge Campaign Report</h1>
+    <p class="subtitle">Purple Team Validation Summary</p>
+
+    {% if synthetic %}
+    <div class="synthetic-banner">⚠️ SYNTHETIC DEMONSTRATION DATA — Not from a real environment</div>
+    {% endif %}
+
+    <div class="metrics-grid">
+        <div class="metric-box">
+            <div class="metric metric-blue">{{ stats.total }}</div>
+            <div class="metric-label">Total Scenarios</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric metric-blue">{{ stats.executed }}</div>
+            <div class="metric-label">Executed</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric metric-green">{{ stats.detected }}</div>
+            <div class="metric-label">Detected</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric metric-red">{{ stats.not_detected }}</div>
+            <div class="metric-label">Not Detected</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric metric-yellow">{{ stats.inconclusive }}</div>
+            <div class="metric-label">Inconclusive</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric metric-muted">{{ stats.skipped }}</div>
+            <div class="metric-label">Skipped</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Detection Rate</h2>
+        <div class="metric metric-{% if stats.detection_rate >= 70 %}green{% elif stats.detection_rate >= 40 %}yellow{% else %}red{% endif %}" style="font-size: 3rem; text-align: center;">
+            {{ "%.1f" | format(stats.detection_rate) }}%
+        </div>
+        <p style="text-align: center; color: var(--text-muted); margin-top: 0.5rem;">
+            {{ stats.detected }} detected / {{ stats.detected + stats.not_detected }} validated
+            (excluding inconclusive, errors, and skipped)
+        </p>
+        {% if stats.detected + stats.not_detected > 0 %}
+        <div class="progress-bar">
+            {% if stats.detected > 0 %}
+            <div class="progress-detected" style="width: {{ (stats.detected / (stats.detected + stats.not_detected) * 100) | round(1) }}%"></div>
+            {% endif %}
+            {% if stats.not_detected > 0 %}
+            <div class="progress-not-detected" style="width: {{ (stats.not_detected / (stats.detected + stats.not_detected) * 100) | round(1) }}%"></div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    {% if stats.avg_latency is not none %}
+    <div class="card">
+        <h2>Average Detection Latency</h2>
+        <div class="metric metric-blue" style="font-size: 2rem; text-align: center;">
+            {{ "%.2f" | format(stats.avg_latency) }}s
+        </div>
+        <p style="text-align: center; color: var(--text-muted);">Where detection latency could be measured</p>
+    </div>
+    {% endif %}
+
+    <div class="card">
+        <h2>Results by Scenario</h2>
+        <table>
+            <tr>
+                <th>Scenario</th>
+                <th>Technique</th>
+                <th>Classification</th>
+                <th>Latency</th>
+            </tr>
+            {% for item in results %}
+            <tr>
+                <td>{{ item.scenario_id }}</td>
+                <td>{{ item.attack_technique }}</td>
+                <td>
+                    <span class="badge badge-{{ item.classification | lower | replace('_', '-') }}">
+                        {{ item.classification }}
+                    </span>
+                </td>
+                <td>{{ "%.2fs" | format(item.latency) if item.latency is not none else "N/A" }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {% if technique_groups %}
+    <div class="card">
+        <h2>Results by ATT&CK Technique</h2>
+        <table>
+            <tr>
+                <th>Technique</th>
+                <th>Detected</th>
+                <th>Not Detected</th>
+                <th>Inconclusive</th>
+            </tr>
+            {% for tech, counts in technique_groups.items() %}
+            <tr>
+                <td>{{ tech }}</td>
+                <td>{{ counts.detected }}</td>
+                <td>{{ counts.not_detected }}</td>
+                <td>{{ counts.inconclusive }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="footer">
+        Generated by SentinelForge v0.1.0 at {{ generated_at }}<br>
+        Automated Purple Team Validation Platform
+    </div>
+</div>
+</body>
+</html>

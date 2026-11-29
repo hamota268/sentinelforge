@@ -1,0 +1,26 @@
+# SentinelForge Sample Configuration
+# Copy this file to configs/default.yaml and adjust as needed.
+
+# Database location (relative to project root)
+db_path: "data/sentinelforge.db"
+
+# Directory containing scenario YAML files
+scenarios_dir: "scenarios"
+
+# Directory for generated reports
+reports_dir: "reports"
+
+# Directory for Jinja2 HTML templates
+templates_dir: "templates"
+
+# Default timeout for simulation execution (seconds)
+default_timeout: 30
+
+# Time window after simulation to look for matching alerts (seconds)
+detection_window_seconds: 300
+
+# Grace period before/after window boundaries (seconds)
+grace_period_seconds: 60
+
+# Logging level
+log_level: "INFO"
