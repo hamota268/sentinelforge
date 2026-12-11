@@ -1,4 +1,4 @@
-# SentinelForge 🛡️
+# SentinelForge
 
 **Automated Purple Team Validation Platform**
 
@@ -7,143 +7,133 @@
 [![MITRE ATT&CK](https://img.shields.io/badge/MITRE%20ATT%26CK-v14-red.svg)](https://attack.mitre.org/)
 [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 
-**Current version:** `v0.2.0` · **Platforms:** Windows and Linux for live discovery scenarios; CLI, parsing, and reporting on any supported Python platform · **Design:** local-first, CLI-first, SQLite-backed.
+**Version:** `v0.2.0` · **Design:** local-first, CLI-first, SQLite-backed · **Live discovery platforms:** Windows and Linux
 
-SentinelForge is a modular Purple Team validation platform that bridges red team adversary emulation and blue team detection engineering:
+SentinelForge helps you validate whether your detection stack observes and alerts on the adversary techniques you expect it to. It runs reviewed, low-risk discovery simulations, ingests endpoint and SIEM telemetry, correlates events against detection criteria, and produces evidence-backed HTML/JSON reports.
 
 ```text
 [ SIMULATE ] ───> [ COLLECT ] ───> [ CORRELATE ] ───> [ DETECT ] ───> [ VALIDATE ] ───> [ REPORT ]
 ```
 
-It executes reviewed, low-risk discovery techniques, ingests endpoint and SIEM telemetry, correlates events against expected detection criteria, and produces evidence-based validation results with HTML/JSON reports.
-
 ---
 
-## 📊 Validation Report Preview
+## Validation Report Preview
 
-SentinelForge generates evidence-based individual-run and campaign HTML/JSON reports with SHA-256 evidence artifact integrity hashing:
+SentinelForge generates individual-run and campaign reports with SHA-256 evidence artifact integrity hashing:
 
 ![SentinelForge Validation Report](docs/images/demo_report.png)
 
-*Sample report illustrating an evidence-based `DETECTED` classification with endpoint telemetry, matched Wazuh SIEM rule ID, and calculated detection latency.*
+*Sample report showing an evidence-based `DETECTED` classification with endpoint telemetry, a matched Wazuh SIEM rule, and calculated detection latency.*
 
 ---
 
-## 🚀 Key Features
+## Overview
 
-- **MITRE ATT&CK Discovery Coverage (Windows & Linux)**:
-  - **Windows**: `SF-WIN-001` (T1082), `SF-WIN-002` (T1033), `SF-WIN-003` (T1016), `SF-WIN-004` (T1057), `SF-WIN-005` (T1049).
-  - **Linux**: `SF-LIN-001` (T1082), `SF-LIN-002` (T1033), `SF-LIN-003` (T1016), `SF-LIN-004` (T1057).
-  - See [Discovery Scenarios](docs/scenarios.md) for exact commands and detection criteria.
-- **Safe Adversary Emulation**:
-  - Fixed argument arrays with `subprocess.run(..., shell=False)`.
-  - Strict OS-specific command allowlisting (`WINDOWS_ALLOWLIST`, `LINUX_ALLOWLIST`).
-  - Shell-metacharacter rejection, timeout safeguards, and `reviewed` + `low`-risk gating.
-  - Dry-run by default; live execution requires `--execute --acknowledge-lab`.
-- **Wazuh Manager REST API & Indexer Integration**:
-  - Wazuh Manager API (`:55000`) JWT authentication with automatic token-expiry refresh.
-  - TLS verification, custom CA support (`WAZUH_CA_CERT`), timeouts, retries, and pagination.
-  - Manager and agent health monitoring across 8 explicit monitoring states (`agent_active`, `agent_disconnected`, `agent_never_connected`, `manager_unavailable`, etc.).
-  - Wazuh Indexer (`:9200`) alert search (`/wazuh-alerts-*/_search`) with time-range, agent, rule ID, severity filtering, `search_after` pagination, and duplicate-alert prevention.
-- **Automated Validation Workflow**:
-  - `sentinelforge workflow run` executes an end-to-end simulate → collect → correlate → validate → report lifecycle.
-  - Supports local Sysmon/auditd telemetry files, exported Wazuh alerts, live Wazuh agent IDs, configurable alert-indexing wait, and report suppression.
-- **Cross-Platform Telemetry Ingestion**:
-  - File-based **Windows Sysmon** JSON/JSONL parsing.
-  - File-based **Wazuh alerts** JSON/JSONL parsing.
-  - File-based **Linux auditd** parsing with `(node, audit(epoch:serial))` multi-record grouping, UTC normalization, hex `PROCTITLE`/`EXECVE` decoding, and resilient malformed-record reporting.
-  - `SYSCALL`, `EXECVE`, `PATH`, `CWD`, `PROCTITLE`, `USER_AUTH`, `USER_LOGIN`, `USER_CMD`, `USER_START`, and `CRED_ACQ` record support.
-  - Guarded `PATH` executable fallback only for `SYSCALL` process events when `exe=` is absent.
-  - Cross-platform `NormalizedEvent` model shared by Sysmon, Wazuh, and auditd without fabricating missing fields.
-- **Advanced Correlation & Explainable Detection**:
-  - Multi-signal correlation across `run_id`, hostname, agent ID, UTC time window with `clock_skew_seconds`, `process_id`, `process_guid`, `parent_process`, `rule_id`, `attack_technique`, `alert_keywords`, and `command_line`.
-  - Reports matched/unmatched criteria, deduplicated alert counts, monitoring detail, and detection latency ($T_{\text{alert}} - T_{\text{start}}$).
-- **Evidence Intelligence & SQLite Persistence**:
-  - Structured evidence bundles preserving run/scenario metadata, host identity, telemetry sources, relevant events, matching alerts, correlation criteria/explanation, monitoring health, latency, and classification.
-  - Deterministic SHA-256 hashing for `events_sha256`, `alerts_sha256`, and the full `evidence_sha256` bundle.
-  - Idempotent additive SQLite migrations (v1 → v2 → v3) preserving existing v0.1.0 data.
-- **Reporting**:
-  - Autoescaped Jinja2 HTML and JSON reports for individual runs and campaigns.
-  - Includes ATT&CK mapping, platform, monitoring health, detection status/latency, matching telemetry/alerts, evidence hashes, and known limitations.
-- **Autonomous Demo Mode**:
-  - Self-contained synthetic demonstration requiring no external SIEM infrastructure.
+SentinelForge is built for detection engineers, SOC analysts, and Purple Team practitioners working in controlled lab environments. It closes the loop between adversary emulation and detection validation:
+
+1. **Simulate** a reviewed discovery technique with a fixed, allowlisted command.
+2. **Collect** telemetry from Sysmon, Wazuh, or Linux `auditd`.
+3. **Correlate** events and alerts across host, process, time, rule, and ATT&CK criteria.
+4. **Validate** whether the expected detection occurred, including monitoring health and detection latency.
+5. **Report** the result with an evidence bundle and SHA-256 integrity hashes.
+
+The platform is local-first and does not require a cloud service. Wazuh integration is optional; file-based telemetry and the self-contained demo work without a live SIEM.
 
 ---
 
-## ✅ Verification Status (v0.2.0)
+## Key Capabilities
 
-| Check | Result |
+- **MITRE ATT&CK discovery coverage** across Windows and Linux.
+- **Safe adversary emulation** using fixed argument arrays, OS-specific command allowlists, `shell=False`, shell-metacharacter rejection, and reviewed/low-risk scenario gating.
+- **Wazuh Manager REST API integration** with JWT authentication, automatic token refresh, TLS verification, custom CA support, bounded retries, and pagination.
+- **Wazuh Indexer alert collection** with time-range, agent, hostname, rule ID, and severity filtering, plus duplicate-alert prevention.
+- **Agent and manager health monitoring** across eight explicit monitoring states.
+- **Cross-platform telemetry ingestion** for Windows Sysmon, Wazuh alerts, and Linux `auditd`.
+- **Normalized event model** shared by Sysmon, Wazuh, and `auditd` sources.
+- **Explainable correlation** with matched and unmatched criteria, deduplicated alert counts, monitoring detail, and detection latency.
+- **SHA-256 evidence bundles** with deterministic hashing and verification.
+- **SQLite persistence** with additive, transactional schema migrations from v1 or v2 to v3.
+- **HTML and JSON reporting** for individual runs and campaigns, with autoescaped templates.
+- **Self-contained demo mode** that uses synthetic data and requires no external SIEM.
+
+---
+
+## Supported Platforms and Requirements
+
+| Component | Support |
 |---|---|
-| Automated tests | 76 collected. Final QA run: **76 passed**. A repeated run: 75 passed, 1 intermittent environment-limited `WinError 50` in the sandboxed live `hostname.exe` subprocess test. |
-| Ruff lint | `ruff check` — **clean** |
-| Ruff formatting | 45 files already formatted |
-| SQLite | `PRAGMA integrity_check = ok`; schema version **3**; existing data preserved |
-| Existing database | Read-only verification; 52 runs, 58 events, 40 results, 1 health record preserved |
-| Wazuh integration | **Mock/unit tested only — live connectivity not verified** |
-| Linux auditd | **File fixtures tested only — live system-log collection not verified** |
-
-No live Wazuh Manager/Indexer connection or live auditd log collection was performed during this release validation.
-
----
-
-## 📦 Installation
+| Live discovery simulations | Windows and Linux |
+| CLI, parsing, and reporting | Windows, Linux, and macOS on Python 3.12+ |
+| Wazuh integration | Wazuh Manager REST API and Wazuh Indexer over HTTPS |
+| Local storage | SQLite 3 |
 
 ### Prerequisites
 
-- **Python 3.12+**
-- **Git** on `PATH`
-- `pip` (bundled with Python)
-- **Optional for live Wazuh integration:** a reachable Wazuh Manager (`:55000`) and Indexer (`:9200`)
-- **For live discovery execution:** the target OS must support the selected scenario (Windows or Linux)
+- **Python 3.12 or newer**
+- **Git** available on `PATH`
+- **pip** (bundled with Python)
+- **For live discovery execution:** the host OS must match the selected scenario (Windows or Linux)
+- **For live Wazuh integration:** a reachable Wazuh Manager (`:55000`) and, optionally, a Wazuh Indexer (`:9200`)
+- **Authorization:** only run simulations in an environment where you have explicit permission
 
-### Fresh Installation (Windows PowerShell)
+---
+
+## Installation
+
+### Windows (PowerShell)
 
 ```powershell
 git clone https://github.com/hamota268/sentinelforge.git
 cd sentinelforge
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
+pip install -e .
 sentinelforge --version
 sentinelforge system check
 sentinelforge init
 ```
 
-### Fresh Installation (Linux / macOS Bash)
+### Linux or macOS (Bash)
 
 ```bash
 git clone https://github.com/hamota268/sentinelforge.git
 cd sentinelforge
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e .
 sentinelforge --version
 sentinelforge system check
 sentinelforge init
 ```
 
-`sentinelforge init` creates the local directories and initializes the SQLite database. On Linux/macOS, Windows scenarios can still be inspected and dry-run previewed; live execution of Windows scenarios requires Windows.
+For contributors who want to run the test suite and linters, install the optional tooling:
 
-### Upgrading from v0.1.0 to v0.2.0
+```bash
+pip install -e ".[dev]"
+```
 
-1. Pull the latest changes and reinstall dependencies:
+`sentinelforge init` creates the local data, report, configuration, and scenario directories and initializes the SQLite database.
+
+### Upgrading from v0.1.0
+
+1. Pull the latest changes and reinstall the package:
    ```bash
-   pip install -e ".[dev]"
+   pip install -e .
    ```
-2. Copy `.env.example` to `.env` and configure Wazuh locally. Never commit `.env`.
-3. Existing v0.1.0 SQLite databases are migrated in place (v1 → v3) on first CLI invocation. Existing records are preserved; the database is never silently recreated.
+2. Copy `.env.example` to `.env` and configure your Wazuh connection. Never commit `.env`.
+3. Existing v0.1.0 databases are migrated in place from schema v1 to v3 on first use. Existing records are preserved; the database is never silently recreated.
 
 ---
 
-## ⚙️ Configuration
+## Configuration
 
-Copy the template and edit it locally:
+Create a local environment file from the template:
 
 ```bash
 cp .env.example .env
 ```
 
-`.env` is gitignored. Secrets are wrapped in Pydantic `SecretStr` and redacted from logs/exceptions.
+`.env` is gitignored. Credentials are wrapped in Pydantic `SecretStr` and redacted from logs and error messages.
 
 ```dotenv
 # General
@@ -151,61 +141,94 @@ cp .env.example .env
 # SENTINELFORGE_LOG_LEVEL=INFO
 
 # Wazuh Manager REST API
-WAZUH_HOST=
+WAZUH_HOST=wazuh.example.internal
 WAZUH_PORT=55000
-WAZUH_USERNAME=
-WAZUH_PASSWORD=
+WAZUH_USERNAME=your-api-user
+WAZUH_PASSWORD=your-api-password
 WAZUH_VERIFY_TLS=true
-WAZUH_CA_CERT=
+WAZUH_CA_CERT=/path/to/root-ca.pem
 WAZUH_TIMEOUT=10
 
-# Optional Wazuh Indexer overrides (defaults to Manager values)
-# WAZUH_INDEXER_HOST=
+# Optional Wazuh Indexer overrides
+# Host, username, and password default to the Manager values if omitted.
+# WAZUH_INDEXER_HOST=wazuh.example.internal
 # WAZUH_INDEXER_PORT=9200
-# WAZUH_INDEXER_USERNAME=
-# WAZUH_INDEXER_PASSWORD=
+# WAZUH_INDEXER_USERNAME=your-indexer-user
+# WAZUH_INDEXER_PASSWORD=your-indexer-password
 ```
 
-Configuration precedence is YAML defaults (`configs/default.yaml`) → `.env` → process environment variables where applicable.
+Key settings:
+
+- `WAZUH_VERIFY_TLS=true` is the secure default. `WAZUH_CA_CERT` accepts a custom CA bundle path for private or self-signed deployments.
+- `WAZUH_INDEXER_*` settings are optional. The Indexer host and credentials fall back to the Manager values when omitted.
+- `SENTINELFORGE_DB_PATH` overrides the SQLite database location.
+- `SENTINELFORGE_LOG_LEVEL` controls local logging.
+
+Configuration precedence is YAML defaults (`configs/default.yaml`) → `.env` → process environment variables. Do not place credentials in YAML files, scripts, or source control.
 
 ---
 
-## 🛠️ Running SentinelForge
-
-### 1. System Check, Initialization, and Demo
+## Quick Start
 
 ```bash
-sentinelforge system check
+# Initialize the local project and database
 sentinelforge init
-sentinelforge --version
+
+# Inspect and validate the available scenarios
+sentinelforge scenario list
+sentinelforge scenario validate
+
+# Run the self-contained demo (no SIEM required)
 sentinelforge demo
+
+# Preview a Linux discovery simulation without executing it
+sentinelforge run --scenario SF-LIN-004 --dry-run
 ```
 
-### 2. Scenario Management
+A simulation or workflow prints a **Run ID**. Use that ID when importing telemetry, collecting alerts, validating detections, and generating reports.
+
+For a full validation, continue with [Wazuh integration](#wazuh-integration), [telemetry ingestion](#telemetry-ingestion), and the [automated validation workflow](#automated-validation-workflow).
+
+---
+
+## Scenario Management
+
+SentinelForge ships with reviewed, low-risk discovery scenarios. Each scenario defines its commands, expected telemetry, detection criteria, timeout, and MITRE ATT&CK mapping.
+
+### Included Scenarios
+
+| ID | OS | ATT&CK Technique | Command(s) |
+|---|---|---|---|
+| `SF-WIN-001` | Windows | T1082 System Information Discovery | `hostname.exe` |
+| `SF-WIN-002` | Windows | T1033 System Owner/User Discovery | `whoami.exe`, `whoami.exe /all` |
+| `SF-WIN-003` | Windows | T1016 System Network Configuration Discovery | `ipconfig.exe`, `ipconfig.exe /all` |
+| `SF-WIN-004` | Windows | T1057 Process Discovery | `tasklist.exe` |
+| `SF-WIN-005` | Windows | T1049 System Network Connections Discovery | `netstat.exe -ano` |
+| `SF-LIN-001` | Linux | T1082 System Information Discovery | `uname -a`, `hostname` |
+| `SF-LIN-002` | Linux | T1033 System Owner/User Discovery | `id`, `whoami` |
+| `SF-LIN-003` | Linux | T1016 System Network Configuration Discovery | `ip addr` |
+| `SF-LIN-004` | Linux | T1057 Process Discovery | `ps -ef` |
+
+Scenario definitions live under `scenarios/windows/` and `scenarios/linux/`.
+
+### Scenario Commands
 
 ```bash
+# List all scenarios
 sentinelforge scenario list
+
+# Show the full definition for one scenario
 sentinelforge scenario show SF-WIN-004
 sentinelforge scenario show SF-LIN-001
+
+# Validate all scenario definitions
 sentinelforge scenario validate
 ```
 
-### 3. Wazuh SIEM Diagnostics & Collection
+### Running a Scenario
 
 ```bash
-sentinelforge wazuh test-connection
-sentinelforge wazuh status --agent-id 001
-sentinelforge wazuh agents --status active
-sentinelforge wazuh alerts --minutes 60
-sentinelforge wazuh collect --run-id <RUN_ID>
-```
-
-These commands require configured `WAZUH_*` settings. Live connectivity has not been verified in this release.
-
-### 4. Simulation
-
-```bash
-# Safe dry-run preview (no commands executed)
+# Safe preview: validates the scenario and shows what would run
 sentinelforge run --scenario SF-WIN-001 --dry-run
 sentinelforge run --scenario SF-LIN-004 --dry-run
 
@@ -214,7 +237,91 @@ sentinelforge run --scenario SF-WIN-001 --execute --acknowledge-lab
 sentinelforge run --scenario SF-LIN-004 --execute --acknowledge-lab --timeout 15
 ```
 
-### 5. Automated Validation Workflow
+A scenario does not execute unless you explicitly choose `--execute`. Live execution additionally requires `--acknowledge-lab`. Scenarios whose OS does not match the current host are skipped rather than executed.
+
+---
+
+## Wazuh Integration
+
+SentinelForge can query a Wazuh Manager REST API for authentication and manager/agent health, and query the Wazuh Indexer for alert collection.
+
+```bash
+# Verify connectivity and configuration
+sentinelforge wazuh test-connection
+
+# Check manager and optional agent health
+sentinelforge wazuh status --agent-id 001
+
+# List agents, optionally filtered by status
+sentinelforge wazuh agents --status active
+
+# Retrieve recent alerts
+sentinelforge wazuh alerts --minutes 60 --min-level 3
+
+# Persist alerts for a specific simulation run
+sentinelforge wazuh collect --run-id <RUN_ID> --agent-id 001
+```
+
+`wazuh alerts` supports `--agent-id`, `--hostname`, repeatable `--rule-id`, `--min-level`, `--limit`, and `--file` for exported alerts. `wazuh collect` supports `--agent-id`, repeatable `--rule-id`, `--min-level`, `--limit`, and `--file`, and stores the collected alerts against the run.
+
+These commands require configured `WAZUH_*` settings, except for file-based alert parsing with `wazuh alerts --file`, which can run without a live Indexer query.
+
+Integration behavior includes:
+
+- JWT authentication with refresh before expiry and a single retry after a `401`.
+- TLS verification by default, with optional custom CA support.
+- Bounded retries with backoff for transient connection and server errors.
+- Offset/limit pagination for Manager queries and `search_after` pagination for Indexer queries.
+- Wazuh Indexer alert search across the `wazuh-alerts-*` index pattern.
+- Time-range, agent, hostname, rule, and severity filtering.
+- Duplicate-alert detection and deduplication.
+- Eight explicit health states: `manager_reachable`, `manager_unavailable`, `authentication_failed`, `api_unhealthy`, `agent_active`, `agent_disconnected`, `agent_never_connected`, and `agent_status_unknown`.
+
+> **Verification status:** the Wazuh integration is covered by mock/unit tests. Live connectivity against a Wazuh Manager or Indexer deployment is not verified in this release.
+
+---
+
+## Telemetry Ingestion
+
+Telemetry can be imported from local files, attached to a simulation run, and normalized into a common event model.
+
+```bash
+# Windows Sysmon JSON/JSONL
+sentinelforge telemetry import --source sysmon --file examples/sample_sysmon.jsonl --run-id <RUN_ID>
+
+# Wazuh exported alerts JSON/JSONL
+sentinelforge telemetry import --source wazuh --file examples/sample_wazuh.jsonl --run-id <RUN_ID>
+
+# Linux auditd text log (file-based)
+sentinelforge telemetry import --source auditd --file examples/sample_auditd.log --run-id <RUN_ID>
+
+# Fallback hostname for auditd records without node=
+sentinelforge telemetry import --source auditd --file audit.log --run-id <RUN_ID> --hostname linux-lab
+```
+
+### Linux auditd Ingestion
+
+The `auditd` adapter parses exported text logs and:
+
+- Groups related records by `(node, audit(epoch:serial))`.
+- Normalizes audit timestamps to UTC.
+- Decodes hexadecimal `PROCTITLE` and `EXECVE` arguments.
+- Supports `SYSCALL`, `EXECVE`, `PATH`, `CWD`, `PROCTITLE`, `USER_AUTH`, `USER_LOGIN`, `USER_CMD`, `USER_START`, and `CRED_ACQ` records.
+- Uses a guarded `PATH` (`nametype=NORMAL`) executable fallback only for process events when `exe=` is absent.
+- Reports malformed or incomplete records without fabricating missing fields.
+- Fails the import when parsing produces only errors, rather than silently returning an empty result.
+
+This is **file-based ingestion only**. SentinelForge does not tail live logs, read the audit dispatcher socket, install `auditd`, or require root. See [Linux auditd Telemetry](docs/telemetry-auditd.md) for format details and limitations.
+
+### Normalized Events
+
+Sysmon, Wazuh, and `auditd` events are normalized into a shared `NormalizedEvent` model covering platform, host identity, timestamp, source, event type, process and parent-process identifiers, executable and command line, user, event/rule identifiers, agent ID, and raw source data. Missing fields remain empty rather than being invented.
+
+---
+
+## Automated Validation Workflow
+
+The workflow command runs the complete lifecycle: safety preflight, simulation (or dry-run), telemetry/alert collection, correlation, validation, persistence, and report generation.
 
 ```bash
 # End-to-end dry run
@@ -230,48 +337,99 @@ sentinelforge workflow run \
   --wait 10
 ```
 
-Available workflow options include `--telemetry-file`, `--telemetry-source` (`sysmon`/`auditd`), `--alerts-file`, `--wait` (0–300 seconds), `--timeout`, and `--no-report`.
+Workflow options include:
 
-### 6. Telemetry Ingestion
+| Option | Purpose |
+|---|---|
+| `--scenario` | Scenario ID to validate (required) |
+| `--dry-run` / `--execute` | Choose safe preview or live execution |
+| `--acknowledge-lab` | Required for live execution |
+| `--agent-id` | Target Wazuh agent ID |
+| `--telemetry-file` | Local Sysmon or `auditd` telemetry file |
+| `--telemetry-source` | `sysmon` or `auditd` (default: `sysmon`) |
+| `--alerts-file` | Exported Wazuh alerts JSON/JSONL file |
+| `--wait` | Seconds to wait for alert indexing (0–300) |
+| `--timeout` | Per-command timeout in seconds |
+| `--no-report` | Skip HTML/JSON report generation |
+
+The workflow prints the Run ID, classification, monitoring health, event and alert counts, and any generated report paths.
+
+---
+
+## Detection Classification
+
+### Validating a Run
+
+After a run and its telemetry are available, validate detection behavior:
 
 ```bash
-# Windows Sysmon JSON/JSONL
-sentinelforge telemetry import --source sysmon --file examples/sample_sysmon.jsonl --run-id <RUN_ID>
-
-# Wazuh exported alerts JSON/JSONL
-sentinelforge telemetry import --source wazuh --file examples/sample_wazuh.jsonl --run-id <RUN_ID>
-
-# Linux auditd logs (file-based)
-sentinelforge telemetry import --source auditd --file examples/sample_auditd.log --run-id <RUN_ID>
-
-# Optional fallback hostname for auditd records without node=
-sentinelforge telemetry import --source auditd --file audit.log --run-id <RUN_ID> --hostname linux-lab
-```
-
-Malformed auditd lines are reported and skipped; if no valid records can be parsed, the import fails rather than silently producing an empty result. See [Linux auditd Telemetry](docs/telemetry-auditd.md).
-
-### 7. Detection Validation
-
-```bash
-# Manual monitoring health
+# Supply monitoring health manually
 sentinelforge validate --run-id <RUN_ID> --monitoring-health healthy
+sentinelforge validate --run-id <RUN_ID> --monitoring-health unhealthy
 sentinelforge validate --run-id <RUN_ID> --monitoring-health unknown
 
-# Automated Wazuh health and alert collection
+# Or assess manager and agent health through Wazuh
 sentinelforge validate --run-id <RUN_ID> --use-wazuh --agent-id 001
 ```
 
-### 8. Results, Reports, and Evidence Verification
+Manual health values are `healthy`, `unhealthy`, and `unknown`. `--use-wazuh` replaces the manual value with the manager/agent assessment; run `sentinelforge wazuh collect` first if you also want live Wazuh alerts attached to the run. Use `--clock-skew` when the host and SIEM clocks differ.
+
+### Classification Model
+
+| Status | Condition |
+|---|---|
+| **`DETECTED`** | The simulation executed and at least one deduplicated SIEM alert satisfied the detection and correlation criteria within the configured window. |
+| **`NOT_DETECTED`** | The simulation executed, monitoring health was confirmed **`healthy`**, and no matching alerts were produced. This represents a confirmed detection gap. |
+| **`INCONCLUSIVE`** | Monitoring health was **`unknown`** or **`unhealthy`** (for example, the manager was unreachable, authentication failed, or the agent was disconnected or never connected). Monitoring failures are never reported as `NOT_DETECTED`. |
+| **`ERROR`** | An operational or safety failure prevented simulation execution or validation from completing. |
+| **`SKIPPED`** | The simulation ran in dry-run mode or was skipped because the scenario OS did not match the host. |
+
+### Correlation and Explainability
+
+Correlation considers run identity, hostname, agent ID, a UTC time window with configurable clock skew, process and parent-process identifiers, process GUID, rule ID, ATT&CK technique, alert keywords, and command line. Validation results report:
+
+- Matched and unmatched criteria.
+- Matching alert IDs and deduplicated alert counts.
+- Monitoring health and the underlying monitoring detail.
+- Inconclusive reasons and recommendations, when applicable.
+- Detection latency, calculated from the simulation start to the first matching alert when a match exists.
+
+Use `sentinelforge validate --clock-skew <seconds>` to adjust for known time differences between the host and the SIEM. The default correlation window and grace period are defined in `configs/default.yaml`; clock skew defaults to `0.0` seconds and can be overridden per validation.
+
+---
+
+## Reports and Evidence Integrity
+
+### Results and Reports
 
 ```bash
+# List runs and validation results
 sentinelforge results list
+
+# Show a detailed result, including the stored evidence SHA-256
 sentinelforge results show <RUN_ID>
+
+# Generate an individual report
 sentinelforge report generate --run-id <RUN_ID> --format html
 sentinelforge report generate --run-id <RUN_ID> --format json
+
+# Generate campaign HTML and JSON reports
 sentinelforge report campaign
 ```
 
-`results show` displays the stored evidence SHA-256. Hash verification is currently exposed through the Python API; reports display the hashes and integrity disclaimer:
+Reports include scenario and ATT&CK metadata, platform, monitoring health, detection status and latency, matching telemetry and alerts, correlation explanation, evidence hashes, and known limitations. Templates are autoescaped to prevent injected HTML from being rendered as markup.
+
+### Evidence Bundles
+
+Each validated run stores an evidence bundle containing the run and scenario metadata, host identity, telemetry sources, relevant events, matching alerts, correlation criteria and explanation, monitoring health, latency, and classification.
+
+The bundle includes three deterministic SHA-256 hashes:
+
+- `events_sha256` — normalized telemetry events.
+- `alerts_sha256` — matching alerts.
+- `evidence_sha256` — the complete canonical bundle.
+
+The stored hash can be verified through the Python API:
 
 ```python
 from sentinelforge.core.evidence import verify_evidence_bundle
@@ -287,68 +445,48 @@ if result is None:
 print("verified:", verify_evidence_bundle(result.evidence_bundle, result.evidence_sha256))
 ```
 
-A `True` result means the stored bundle still matches its recorded hash. It does **not** prove the authenticity of the original event. See [Evidence Integrity](docs/evidence-integrity.md).
+Adjust the database path if you configured `SENTINELFORGE_DB_PATH`. A `True` result means the stored bundle still matches its recorded hash. It confirms **artifact integrity**; it does not prove the authenticity of the original event or establish chain of custody. See [Evidence Integrity & SHA-256](docs/evidence-integrity.md).
+
+### SQLite Persistence
+
+SentinelForge stores runs, normalized events, validation results, monitoring health records, and evidence metadata in SQLite. Schema migrations are additive and transactional. Databases at schema v1 or v2 are migrated to schema v3 without recreating tables or discarding records.
 
 ---
 
-## 🎯 Detection Classification Model
+## Security Architecture
 
-| Status | Condition |
-|---|---|
-| **`DETECTED`** | Simulation executed and at least one deduplicated SIEM alert satisfies detection/correlation criteria within the window. |
-| **`NOT_DETECTED`** | Simulation executed, monitoring health confirmed **`healthy`**, and zero matching alerts were produced (confirmed detection gap). |
-| **`INCONCLUSIVE`** | Monitoring health is **`unknown`** or **`unhealthy`** (e.g., manager unreachable, auth failed, agent disconnected/never_connected). Monitoring failures never become `NOT_DETECTED`. |
-| **`ERROR`** | Operational or safety failure prevented simulation execution or validation completion. |
-| **`SKIPPED`** | Simulation ran in dry-run mode or was skipped due to OS mismatch. |
+SentinelForge is designed for controlled, low-risk validation work:
 
----
+- **Allowlisted commands only.** Live commands must exist in `WINDOWS_ALLOWLIST` or `LINUX_ALLOWLIST`.
+- **No arbitrary command execution.** Commands use fixed argument arrays with `subprocess.run(..., shell=False)`, and shell metacharacters are rejected in commands and arguments.
+- **Review and risk gating.** Only scenarios marked `review_status: reviewed` with `risk_level: low` can execute.
+- **Explicit execution.** No live command executes unless `--execute` is supplied, and live execution requires `--acknowledge-lab`.
+- **No dangerous capabilities.** SentinelForge does not provide persistence, lateral movement, privilege escalation, credential access, destructive operations, EDR evasion, remote execution, automatic service installation, or firewall modification.
+- **File-based Linux telemetry.** `auditd` parsing requires no root privileges and does not read live system logs.
+- **Credential protection.** Secrets are stored only in a local, gitignored `.env`, wrapped in `SecretStr`, and scrubbed from logs and exceptions. TLS verification is enabled by default; disabling it is not recommended outside an isolated lab.
+- **Integrity versus authenticity.** SHA-256 hashes prove post-collection artifact integrity, not the trustworthiness of the upstream log source.
 
-## 🧭 Discovery Scenarios
-
-| ID | OS | ATT&CK | Command(s) |
-|---|---|---|---|
-| `SF-WIN-001` | Windows | T1082 System Information Discovery | `hostname.exe` |
-| `SF-WIN-002` | Windows | T1033 System Owner/User Discovery | `whoami.exe`, `whoami.exe /all` |
-| `SF-WIN-003` | Windows | T1016 System Network Configuration Discovery | `ipconfig.exe`, `ipconfig.exe /all` |
-| `SF-WIN-004` | Windows | T1057 Process Discovery | `tasklist.exe` |
-| `SF-WIN-005` | Windows | T1049 System Network Connections Discovery | `netstat.exe -ano` |
-| `SF-LIN-001` | Linux | T1082 System Information Discovery | `uname -a`, `hostname` |
-| `SF-LIN-002` | Linux | T1033 System Owner/User Discovery | `id`, `whoami` |
-| `SF-LIN-003` | Linux | T1016 System Network Configuration Discovery | `ip addr` |
-| `SF-LIN-004` | Linux | T1057 Process Discovery | `ps -ef` |
-
-All scenarios are reviewed, low-risk, and validated by `sentinelforge scenario validate`.
+See [Safety Boundaries & Threat Model](docs/safety.md) for the full security model.
 
 ---
 
-## 🔒 Safety Architecture
+## Known Limitations
 
-- **Allowlisted Commands Only**: Fixed discovery executables from `WINDOWS_ALLOWLIST` and `LINUX_ALLOWLIST`.
-- **No Arbitrary Commands**: Subprocess calls use fixed argument lists with `shell=False` and reject shell metacharacters.
-- **Review & Risk Gating**: Only `review_status: reviewed` and `risk_level: low` scenarios can execute.
-- **Dry-Run Default & Explicit Acknowledgment**: Live runs strictly require `--execute --acknowledge-lab`.
-- **No Dangerous Capabilities**: No persistence, lateral movement, privilege escalation, credential access, destructive operations, EDR evasion, remote execution, automatic service installation, or firewall modification.
-- **File-Based Linux Telemetry**: auditd parsing requires no root, no auditd installation, and no live system-log access.
-- **Credential Protection**: Secrets live only in local `.env` (gitignored), wrapped in `SecretStr`, and scrubbed from logs/exceptions.
-- **Evidence Integrity vs Authenticity**: SHA-256 proves post-collection artifact integrity, not upstream log authenticity or chain of custody.
+- **Discovery-only scope.** SentinelForge validates discovery techniques; it does not perform post-exploitation actions such as payload execution, persistence, privilege escalation, lateral movement, or evasion.
+- **File-based `auditd` only.** There is no live log tailing, dispatcher-socket integration, or eBPF collector.
+- **Wazuh verification is not live.** The integration is mock/unit tested; live Manager and Indexer connectivity is not verified in this release.
+- **Single-host emulation.** There is no distributed orchestration for multi-host campaigns.
+- **Time correlation depends on configuration.** Host/SIEM clock differences must be accommodated through the configured clock-skew tolerance.
+- **`NOT_DETECTED` requires healthy monitoring.** If monitoring health cannot be confirmed, the result is `INCONCLUSIVE` rather than a confirmed detection gap.
+- **No GUI or dashboard.** SentinelForge is operated through the CLI and produces HTML/JSON reports.
 
----
-
-## ⚠️ Known Limitations
-
-- Discovery-only scope; no execution, persistence, privilege escalation, lateral movement, or evasion.
-- auditd ingestion is file-based only; no live tailing, dispatcher socket, or eBPF.
-- Wazuh integration is mock/unit tested; live deployment connectivity is not verified.
-- Single-host emulation; no distributed orchestration.
-- Temporal correlation depends on configured clock-skew tolerance.
-- `NOT_DETECTED` requires confirmed healthy monitoring; otherwise the result is `INCONCLUSIVE`.
-- No GUI or dashboard.
-
-See [Known Limitations](docs/limitations.md) for details.
+See [Known Limitations](docs/limitations.md) for additional details.
 
 ---
 
-## 🧪 Testing
+## Testing and Verification
+
+Run the test suite and static checks from the repository root:
 
 ```bash
 pytest -p no:cacheprovider -q
@@ -356,11 +494,25 @@ ruff check src tests
 ruff format --check src tests
 ```
 
-Current suite: **76 tests**. Final QA run: **76 passed**. A repeated run produced 75 passed plus one intermittent sandbox-specific `WinError 50` failure in the live `hostname.exe` subprocess test. Ruff lint is clean; 45 files are formatted.
+### Verification Summary
+
+| Check | Result |
+|---|---|
+| Automated tests | 76 collected; final QA run: **76 passed** |
+| Repeated test run | 75 passed; one intermittent environment-limited `WinError 50` failure in the sandboxed live `hostname.exe` subprocess test |
+| Ruff lint | **Clean** |
+| Ruff formatting | **45 files formatted** |
+| SQLite integrity | `PRAGMA integrity_check = ok` |
+| Schema version | **3** |
+| Existing database records | Preserved |
+| Wazuh integration | Mock/unit tested; live connectivity not verified |
+| Linux `auditd` | File-fixture tested; live system-log collection not verified |
+
+The intermittent subprocess failure is specific to the restricted test environment and passes in other runs. It does not indicate a functional regression. Unverified integrations are identified explicitly and are not presented as live-tested.
 
 ---
 
-## 📚 Documentation
+## Documentation
 
 - [Architecture & Data Flow](docs/architecture.md)
 - [Installation Guide](docs/installation.md)
@@ -374,11 +526,9 @@ Current suite: **76 tests**. Final QA run: **76 passed**. A repeated run produce
 - [Known Limitations](docs/limitations.md)
 - [Product Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
-- [Development Log](DEVELOPMENT_LOG.md)
-- [v0.2.0 Day 2 Report](docs/development/v0.2.0-day2-report.md)
 
 ---
 
-## 📄 License
+## License
 
 MIT License. See [LICENSE](LICENSE) for details.
