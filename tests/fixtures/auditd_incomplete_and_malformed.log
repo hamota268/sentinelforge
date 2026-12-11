@@ -1,0 +1,5 @@
+type=SYSCALL msg=audit(1796670010.000:201): arch=c000003e syscall=59 success=yes pid=5001 ppid=4999 uid=0 comm="id" exe="/usr/bin/id"
+this is not a valid auditd line
+type=EXECVE msg=audit(1796670012.000:202): argc=2 a0="ip" a1="addr"
+type=SYSCALL msg=audit(not_an_epoch:203): pid=1
+type=PROCTITLE msg=audit(1796670015.000:204): proctitle=77686F616D69

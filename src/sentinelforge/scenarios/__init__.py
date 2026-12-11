@@ -57,12 +57,16 @@ def get_scenario_by_id(scenarios_dir: Path, scenario_id: str) -> Scenario | None
 
 def validate_scenario(scenario: Scenario) -> list[str]:
     """Validate a scenario and return a list of issues."""
+    from sentinelforge.safety import check_args_safe, check_command_allowed
+
     issues: list[str] = []
 
     if not scenario.id:
         issues.append("Missing scenario ID")
     if not scenario.name:
         issues.append("Missing scenario name")
+    if scenario.os.lower() not in ("windows", "linux", "macos", "any"):
+        issues.append(f"Unsupported OS target: {scenario.os}")
     if not scenario.attack_mapping.technique_id:
         issues.append("Missing ATT&CK technique ID")
     if not scenario.attack_mapping.technique_id.startswith("T"):
@@ -71,6 +75,10 @@ def validate_scenario(scenario: Scenario) -> list[str]:
         issues.append("Builtin simulation has no commands defined")
     if scenario.timeout_seconds <= 0:
         issues.append("Timeout must be positive")
+    for cmd in scenario.commands:
+        if not check_command_allowed(cmd.command, os_name=scenario.os):
+            issues.append(f"Command '{cmd.command}' is not allowlisted for OS '{scenario.os}'")
+        issues.extend(check_args_safe(cmd.args))
 
     return issues
 

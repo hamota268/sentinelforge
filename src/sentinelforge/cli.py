@@ -32,17 +32,23 @@ telemetry_app = typer.Typer(help="Import telemetry data")
 results_app = typer.Typer(help="View validation results")
 report_app = typer.Typer(help="Generate reports")
 system_app = typer.Typer(help="System utilities")
+wazuh_app = typer.Typer(help="Wazuh SIEM API monitoring and alert collection")
+workflow_app = typer.Typer(help="Automated end-to-end validation workflow")
 
 app.add_typer(scenario_app, name="scenario")
 app.add_typer(telemetry_app, name="telemetry")
 app.add_typer(results_app, name="results")
 app.add_typer(report_app, name="report")
 app.add_typer(system_app, name="system")
+app.add_typer(wazuh_app, name="wazuh")
+app.add_typer(workflow_app, name="workflow")
 
 
 def version_callback(value: bool):
     if value:
-        console.print("[blue]SentinelForge[/blue] v0.1.0")
+        from sentinelforge import __version__
+
+        console.print(f"[blue]SentinelForge[/blue] v{__version__}")
         raise typer.Exit()
 
 
@@ -100,7 +106,7 @@ def init(
     config = _get_config()
 
     # Create directories
-    for d in ("data", "reports", "configs", "scenarios/windows"):
+    for d in ("data", "reports", "configs", "scenarios/windows", "scenarios/linux"):
         (root / d).mkdir(parents=True, exist_ok=True)
 
     ensure_directories(config)
@@ -348,13 +354,21 @@ def run(
 
 @telemetry_app.command("import")
 def telemetry_import(
-    source: str = typer.Option(..., "--source", help="Telemetry source (sysmon/wazuh)"),
+    source: str = typer.Option(..., "--source", help="Telemetry source (sysmon/wazuh/auditd)"),
     file: str = typer.Option(..., "--file", help="Path to telemetry file"),
     run_id: str = typer.Option(..., "--run-id", help="Associated run ID"),
+    hostname: str = typer.Option(
+        "", "--hostname", help="Fallback hostname for auditd logs without node="
+    ),
 ):
     """Import telemetry data from a file."""
     from sentinelforge.normalization import normalize_events
-    from sentinelforge.telemetry import TelemetryError, ingest_sysmon, ingest_wazuh
+    from sentinelforge.telemetry import (
+        TelemetryError,
+        ingest_auditd_with_report,
+        ingest_sysmon,
+        ingest_wazuh,
+    )
 
     file_path = Path(file)
     if not file_path.exists():
@@ -362,15 +376,24 @@ def telemetry_import(
         raise typer.Exit(1)
 
     source_lower = source.lower()
-    if source_lower not in ("sysmon", "wazuh"):
-        console.print(f"[red]Unknown source: {source}. Use 'sysmon' or 'wazuh'.[/red]")
+    if source_lower not in ("sysmon", "wazuh", "auditd"):
+        console.print(f"[red]Unknown source: {source}. Use 'sysmon', 'wazuh', or 'auditd'.[/red]")
         raise typer.Exit(1)
 
+    parse_warnings: list[str] = []
     try:
         if source_lower == "sysmon":
             events = ingest_sysmon(file_path, run_id)
-        else:
+        elif source_lower == "wazuh":
             events = ingest_wazuh(file_path, run_id)
+        else:
+            events, parse_errors = ingest_auditd_with_report(
+                file_path, run_id=run_id, hostname=hostname
+            )
+            if parse_errors:
+                parse_warnings.append(
+                    f"Skipped {len(parse_errors)} malformed auditd record(s) during import."
+                )
     except TelemetryError as e:
         console.print(f"[red]Import error: {e}[/red]")
         raise typer.Exit(1)
@@ -384,6 +407,8 @@ def telemetry_import(
     db.close()
 
     console.print(f"[green]✓ Imported {count} {source} event(s) for run {run_id}[/green]")
+    for warn in parse_warnings:
+        console.print(f"[yellow]Warning: {warn}[/yellow]")
 
 
 # ─── Validate ────────────────────────────────────────────────────────────
@@ -397,9 +422,21 @@ def validate(
         "--monitoring-health",
         help="Monitoring health status (healthy/unhealthy/unknown)",
     ),
+    use_wazuh: bool = typer.Option(
+        False,
+        "--use-wazuh",
+        help="Automatically verify Wazuh manager/agent monitoring health via API",
+    ),
+    agent_id: str | None = typer.Option(
+        None, "--agent-id", help="Target Wazuh agent ID for health verification"
+    ),
+    clock_skew: float | None = typer.Option(
+        None, "--clock-skew", help="Clock skew adjustment in seconds (SIEM - host)"
+    ),
 ):
     """Validate detection results for a simulation run."""
     from sentinelforge.detection import correlate_events
+    from sentinelforge.integrations.wazuh import WazuhAdapter
     from sentinelforge.scenarios import get_scenario_by_id
 
     health_map = {
@@ -408,6 +445,9 @@ def validate(
         "unknown": MonitoringHealth.UNKNOWN,
     }
     health = health_map.get(monitoring_health.lower(), MonitoringHealth.UNKNOWN)
+    monitoring_detail = health.value
+    health_source = "manual"
+    health_notes = ""
 
     db = _get_db()
     config = _get_config()
@@ -420,6 +460,17 @@ def validate(
         raise typer.Exit(1)
 
     actual_run_id = sim_run.run_id
+
+    if use_wazuh:
+        adapter = WazuhAdapter(config.wazuh)
+        assessment = adapter.check_monitoring_health(
+            agent_id=agent_id or sim_run.agent_id or None,
+            hostname=sim_run.hostname or None,
+        )
+        health = assessment.overall_health
+        monitoring_detail = assessment.status.value
+        health_source = "wazuh"
+        health_notes = assessment.detail
 
     # Get the scenario
     scenario = get_scenario_by_id(Path(config.scenarios_dir), sim_run.scenario_id)
@@ -439,10 +490,13 @@ def validate(
         monitoring_health=health,
         detection_window_seconds=config.detection_window_seconds,
         grace_period_seconds=config.grace_period_seconds,
+        clock_skew_seconds=clock_skew if clock_skew is not None else config.clock_skew_seconds,
+        agent_id=agent_id or sim_run.agent_id,
+        monitoring_detail=monitoring_detail,
     )
 
     db.save_result(result)
-    db.save_monitoring_health(run_id, health)
+    db.save_monitoring_health(actual_run_id, health, source=health_source, notes=health_notes)
     db.close()
 
     # Display result
@@ -454,18 +508,34 @@ def validate(
         "SKIPPED": "dim",
     }.get(result.classification.value, "white")
 
+    matched_str = ", ".join(result.matched_criteria) if result.matched_criteria else "none"
+    unmatched_str = ", ".join(result.unmatched_criteria) if result.unmatched_criteria else "none"
+
     console.print(
         Panel(
             f"[{class_color}]{result.classification.value}[/{class_color}]\n\n"
             f"  Explanation: {result.explanation}\n"
-            f"  Events: {result.events_collected} | Alerts: {result.alerts_observed}\n"
+            f"  Events: {result.events_collected} | Alerts: {result.alerts_observed}"
+            + (
+                f" (duplicates filtered: {result.duplicate_alerts_filtered})"
+                if result.duplicate_alerts_filtered
+                else ""
+            )
+            + "\n"
             f"  Matching alerts: {len(result.matching_alert_ids)}\n"
-            f"  Latency: {f'{result.detection_latency_seconds:.2f}s' if result.detection_latency_seconds else 'N/A'}\n"
-            f"  Monitoring: {result.monitoring_health.value}",
+            f"  Matched criteria: {matched_str}\n"
+            f"  Unmatched criteria: {unmatched_str}\n"
+            f"  Latency: {f'{result.detection_latency_seconds:.2f}s' if result.detection_latency_seconds is not None else 'N/A'}\n"
+            f"  Monitoring: {result.monitoring_health.value} ({result.monitoring_detail})",
             title=f"Detection Validation — {sim_run.scenario_id}",
             border_style=class_color,
         )
     )
+
+    if result.inconclusive_reasons:
+        console.print("\n[yellow]Inconclusive Reasons:[/yellow]")
+        for reason in result.inconclusive_reasons:
+            console.print(f"  • {reason}")
 
     if result.recommendations:
         console.print("\n[cyan]Recommendations:[/cyan]")
@@ -565,9 +635,17 @@ def results_show(run_id: str = typer.Argument(..., help="Run ID")):
                 f"  Classification: [{class_color}]{result.classification.value}[/{class_color}]\n"
                 f"  Events: {result.events_collected} | Alerts: {result.alerts_observed}\n"
                 f"  Matching alerts: {len(result.matching_alert_ids)}\n"
-                f"  Latency: {f'{result.detection_latency_seconds:.2f}s' if result.detection_latency_seconds else 'N/A'}\n"
-                f"  Health: {result.monitoring_health.value}\n\n"
-                f"  Explanation: {result.explanation}",
+                f"  Matched criteria: {', '.join(result.matched_criteria) if result.matched_criteria else 'none'}\n"
+                f"  Unmatched criteria: {', '.join(result.unmatched_criteria) if result.unmatched_criteria else 'none'}\n"
+                f"  Latency: {f'{result.detection_latency_seconds:.2f}s' if result.detection_latency_seconds is not None else 'N/A'}\n"
+                f"  Health: {result.monitoring_health.value}"
+                + (f" ({result.monitoring_detail})" if result.monitoring_detail else "")
+                + (
+                    f"\n  Evidence SHA-256: {result.evidence_sha256}"
+                    if result.evidence_sha256
+                    else ""
+                )
+                + f"\n\n  Explanation: {result.explanation}",
                 title="Validation Result",
                 border_style=class_color,
             )
@@ -935,6 +1013,412 @@ def _print_demo_result(run: SimulationRun, result: ValidationResult):
         f"  Latency: {f'{result.detection_latency_seconds:.2f}s' if result.detection_latency_seconds else 'N/A'}\n"
         f"  Explanation: {result.explanation}"
     )
+
+
+# ─── Wazuh SIEM ──────────────────────────────────────────────────────────
+
+
+def _get_wazuh_adapter():
+    from sentinelforge.integrations.wazuh import WazuhAdapter
+
+    config = _get_config()
+    return config, WazuhAdapter(config.wazuh)
+
+
+@wazuh_app.command("test-connection")
+def wazuh_test_connection():
+    """Test Wazuh Manager connectivity, TLS, authentication, and API health."""
+    config, adapter = _get_wazuh_adapter()
+    issues = config.wazuh.validate_settings()
+    if issues:
+        console.print("[red]Wazuh configuration incomplete:[/red]")
+        for issue in issues:
+            console.print(f"  • {issue}")
+        console.print("[dim]Configure credentials in your local .env file.[/dim]")
+        raise typer.Exit(1)
+
+    diag = adapter.test_connection_result()
+
+    table = Table(title="Wazuh Connection Diagnostics", border_style="blue")
+    table.add_column("Check", style="cyan")
+    table.add_column("Status")
+    table.add_column("Detail")
+
+    def _row(label: str, ok: bool, detail: str = ""):
+        badge = "[green]✓ PASS[/green]" if ok else "[red]✗ FAIL[/red]"
+        table.add_row(label, badge, detail)
+
+    _row("DNS Resolution", diag.dns_resolved, diag.resolved_ip or diag.host)
+    _row("TCP Reachable", diag.tcp_reachable, f"{diag.host}:{diag.port}")
+    _row("HTTPS Reachable", diag.https_reachable, f"https://{diag.host}:{diag.port}")
+    _row(
+        "TLS Verification",
+        diag.tls_verified or not config.wazuh.verify_tls,
+        "Verified" if diag.tls_verified else "Disabled/Failed",
+    )
+    _row(
+        "API Authentication", diag.authenticated, "JWT acquired" if diag.authenticated else "Failed"
+    )
+    _row(
+        "Manager API Health",
+        diag.api_healthy,
+        diag.manager_info.version if diag.manager_info else "Unavailable",
+    )
+
+    console.print(table)
+
+    for warn in diag.warnings:
+        console.print(f"[yellow]Warning: {warn}[/yellow]")
+    for err in diag.errors:
+        console.print(f"[red]Error: {err}[/red]")
+
+    if diag.errors or not diag.authenticated or not diag.api_healthy:
+        raise typer.Exit(1)
+
+    console.print(
+        f"[green]✓ Wazuh Manager connection verified in {diag.latency_ms or 0:.1f} ms[/green]"
+    )
+
+
+@wazuh_app.command("status")
+def wazuh_status(
+    agent_id: str | None = typer.Option(None, "--agent-id", help="Check a specific agent ID"),
+    hostname: str | None = typer.Option(None, "--hostname", help="Check a specific agent hostname"),
+):
+    """Check Wazuh Manager and optional target agent monitoring health."""
+    config, adapter = _get_wazuh_adapter()
+    if not config.wazuh.is_configured:
+        console.print("[red]Wazuh is not configured. Populate WAZUH_* variables in .env.[/red]")
+        raise typer.Exit(1)
+
+    assessment = adapter.check_monitoring_health(agent_id=agent_id, hostname=hostname)
+
+    health_color = {
+        MonitoringHealth.HEALTHY: "green",
+        MonitoringHealth.UNHEALTHY: "red",
+        MonitoringHealth.UNKNOWN: "yellow",
+    }.get(assessment.overall_health, "white")
+
+    console.print(
+        Panel(
+            f"[{health_color}]Overall Health: {assessment.overall_health.value.upper()}[/{health_color}]\n\n"
+            f"  Monitoring State: {assessment.status.value}\n"
+            f"  Manager Reachable: {assessment.manager_reachable}\n"
+            f"  API Healthy: {assessment.api_healthy}\n"
+            + (
+                f"  Agent: {assessment.agent_id} ({assessment.agent_name}) — {assessment.agent_status}\n"
+                if assessment.agent_id or assessment.agent_name
+                else ""
+            )
+            + f"  Detail: {assessment.detail}",
+            title="Wazuh Monitoring Status",
+            border_style=health_color,
+        )
+    )
+
+    if assessment.overall_health != MonitoringHealth.HEALTHY:
+        raise typer.Exit(1)
+
+
+@wazuh_app.command("agents")
+def wazuh_agents(
+    status: str | None = typer.Option(
+        None,
+        "--status",
+        help="Filter by agent status (active, disconnected, never_connected, pending)",
+    ),
+    search: str | None = typer.Option(None, "--search", help="Search agents by name or IP"),
+    limit: int = typer.Option(100, "--limit", min=1, max=5000, help="Maximum agents to display"),
+):
+    """List registered Wazuh agents and their connectivity status."""
+    from sentinelforge.integrations.wazuh import WazuhError
+
+    config, adapter = _get_wazuh_adapter()
+    if not config.wazuh.is_configured:
+        console.print("[red]Wazuh is not configured. Populate WAZUH_* variables in .env.[/red]")
+        raise typer.Exit(1)
+
+    try:
+        agents = adapter.list_agents(status=status, search=search, limit=limit)
+    except WazuhError as exc:
+        console.print(f"[red]Failed to query Wazuh agents: {exc}[/red]")
+        raise typer.Exit(1) from exc
+
+    if not agents:
+        console.print("[yellow]No Wazuh agents matched the filter.[/yellow]")
+        return
+
+    table = Table(title=f"Wazuh Agents ({len(agents)})", border_style="blue")
+    table.add_column("ID", style="cyan")
+    table.add_column("Name")
+    table.add_column("IP")
+    table.add_column("Status")
+    table.add_column("OS")
+    table.add_column("Version")
+
+    for ag in agents:
+        st_color = {
+            "active": "green",
+            "disconnected": "red",
+            "never_connected": "yellow",
+        }.get(ag.status, "dim")
+        os_str = " ".join(p for p in (ag.os_name, ag.os_version) if p) or ag.os_platform or "—"
+        table.add_row(
+            ag.id,
+            ag.name or "—",
+            ag.ip or "—",
+            f"[{st_color}]{ag.status}[/{st_color}]",
+            os_str,
+            ag.version or "—",
+        )
+
+    console.print(table)
+
+
+@wazuh_app.command("alerts")
+def wazuh_alerts(
+    minutes: int = typer.Option(60, "--minutes", min=1, help="Lookback window in minutes"),
+    agent_id: str | None = typer.Option(None, "--agent-id", help="Filter by agent ID"),
+    hostname: str | None = typer.Option(None, "--hostname", help="Filter by agent hostname"),
+    rule_id: list[str] = typer.Option(None, "--rule-id", help="Filter by rule ID (repeatable)"),
+    min_level: int | None = typer.Option(None, "--min-level", min=0, help="Minimum rule level"),
+    limit: int = typer.Option(50, "--limit", min=1, max=5000, help="Maximum alerts to return"),
+    file: str | None = typer.Option(
+        None, "--file", help="Optional exported Wazuh alerts JSON/JSONL file instead of live API"
+    ),
+):
+    """Retrieve and display recent Wazuh alerts."""
+    from sentinelforge.integrations.wazuh import WazuhError
+
+    config, adapter = _get_wazuh_adapter()
+    alerts_path = Path(file) if file else None
+    if alerts_path is not None and not alerts_path.exists():
+        console.print(f"[red]File not found: {file}[/red]")
+        raise typer.Exit(1)
+
+    if alerts_path is None and not config.wazuh.is_configured:
+        console.print(
+            "[red]Wazuh is not configured. Set WAZUH_* in .env or pass --file <alerts.jsonl>.[/red]"
+        )
+        raise typer.Exit(1)
+
+    end_ts = datetime.now(UTC)
+    start_ts = end_ts - timedelta(minutes=minutes) if alerts_path is None else None
+
+    try:
+        events = adapter.collect_alerts(
+            start_time=start_ts,
+            end_time=end_ts if start_ts else None,
+            agent_id=agent_id,
+            hostname=hostname,
+            rule_ids=rule_id or None,
+            min_level=min_level,
+            limit=limit,
+            alerts_file=alerts_path,
+        )
+    except WazuhError as exc:
+        console.print(f"[red]Failed to retrieve Wazuh alerts: {exc}[/red]")
+        raise typer.Exit(1) from exc
+
+    if not events:
+        console.print("[yellow]No matching Wazuh alerts found.[/yellow]")
+        return
+
+    table = Table(title=f"Wazuh Alerts ({len(events)})", border_style="blue")
+    table.add_column("Timestamp", style="cyan")
+    table.add_column("Agent")
+    table.add_column("Rule")
+    table.add_column("Lvl")
+    table.add_column("Description")
+
+    for ev in events:
+        table.add_row(
+            ev.timestamp.isoformat()[:19] if ev.timestamp else "—",
+            f"{ev.agent_id}:{ev.hostname}" if ev.agent_id else (ev.hostname or "—"),
+            ev.rule_id or "—",
+            str(ev.rule_level) if ev.rule_level is not None else "—",
+            ev.rule_description[:70] or "—",
+        )
+
+    console.print(table)
+
+
+@wazuh_app.command("collect")
+def wazuh_collect(
+    run_id: str = typer.Option(
+        ..., "--run-id", help="Simulation run ID to attach collected alerts"
+    ),
+    agent_id: str | None = typer.Option(None, "--agent-id", help="Filter by agent ID"),
+    rule_id: list[str] = typer.Option(None, "--rule-id", help="Filter by rule ID (repeatable)"),
+    min_level: int | None = typer.Option(None, "--min-level", min=0, help="Minimum rule level"),
+    limit: int = typer.Option(500, "--limit", min=1, max=10000, help="Maximum alerts to collect"),
+    file: str | None = typer.Option(
+        None, "--file", help="Optional exported Wazuh alerts JSON/JSONL file"
+    ),
+):
+    """Collect Wazuh alerts for a simulation run window and persist them to SQLite."""
+    from sentinelforge.integrations.wazuh import WazuhError
+    from sentinelforge.normalization import normalize_events
+
+    config, adapter = _get_wazuh_adapter()
+    alerts_path = Path(file) if file else None
+    if alerts_path is not None and not alerts_path.exists():
+        console.print(f"[red]File not found: {file}[/red]")
+        raise typer.Exit(1)
+
+    if alerts_path is None and not config.wazuh.is_configured:
+        console.print(
+            "[red]Wazuh is not configured. Set WAZUH_* in .env or pass --file <alerts.jsonl>.[/red]"
+        )
+        raise typer.Exit(1)
+
+    db = _get_db()
+    sim_run = db.get_run(run_id)
+    if not sim_run:
+        db.close()
+        console.print(f"[red]Run not found: {run_id}[/red]")
+        raise typer.Exit(1)
+
+    win_start = (
+        sim_run.start_time - timedelta(seconds=config.grace_period_seconds)
+        if sim_run.start_time
+        else None
+    )
+    win_end = (
+        (sim_run.end_time or sim_run.start_time)
+        + timedelta(seconds=config.detection_window_seconds + config.grace_period_seconds)
+        if sim_run.start_time
+        else None
+    )
+
+    try:
+        events = adapter.collect_alerts(
+            start_time=win_start,
+            end_time=win_end,
+            agent_id=agent_id or sim_run.agent_id or None,
+            hostname=sim_run.hostname or None,
+            rule_ids=rule_id or None,
+            min_level=min_level,
+            limit=limit,
+            run_id=sim_run.run_id,
+            alerts_file=alerts_path,
+        )
+    except WazuhError as exc:
+        db.close()
+        console.print(f"[red]Alert collection failed: {exc}[/red]")
+        raise typer.Exit(1) from exc
+
+    normalized = normalize_events(events)
+    saved = db.save_events(normalized) if normalized else 0
+    db.close()
+
+    console.print(
+        f"[green]✓ Collected and stored {saved} unique Wazuh alert(s) for run {sim_run.run_id}[/green]"
+    )
+
+
+# ─── Workflow ────────────────────────────────────────────────────────────
+
+
+@workflow_app.command("run")
+def workflow_run(
+    scenario_id: str = typer.Option(..., "--scenario", help="Scenario ID to validate"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Dry-run mode (safe preview)"),
+    execute: bool = typer.Option(False, "--execute", help="Execute live simulation"),
+    acknowledge_lab: bool = typer.Option(
+        False, "--acknowledge-lab", help="Acknowledge controlled lab authorization"
+    ),
+    agent_id: str | None = typer.Option(None, "--agent-id", help="Target Wazuh agent ID"),
+    telemetry_file: str | None = typer.Option(
+        None, "--telemetry-file", help="Optional local Sysmon or auditd telemetry file"
+    ),
+    telemetry_source: str = typer.Option(
+        "sysmon", "--telemetry-source", help="Local telemetry source (sysmon/auditd)"
+    ),
+    alerts_file: str | None = typer.Option(
+        None, "--alerts-file", help="Optional exported Wazuh alerts JSON/JSONL file"
+    ),
+    wait_seconds: int = typer.Option(
+        0, "--wait", min=0, max=300, help="Seconds to wait for SIEM alert indexing"
+    ),
+    timeout: int | None = typer.Option(None, "--timeout", help="Command timeout in seconds"),
+    no_report: bool = typer.Option(False, "--no-report", help="Skip HTML/JSON report generation"),
+):
+    """Run the automated purple team validation workflow end-to-end."""
+    from sentinelforge.core.workflow import run_validation_workflow
+    from sentinelforge.integrations.wazuh import WazuhAdapter
+    from sentinelforge.scenarios import get_scenario_by_id
+
+    if not dry_run and not execute:
+        console.print("[yellow]Specify --dry-run or --execute[/yellow]")
+        raise typer.Exit(1)
+    if dry_run and execute:
+        console.print("[yellow]Cannot combine --dry-run and --execute[/yellow]")
+        raise typer.Exit(1)
+    if execute and not acknowledge_lab:
+        console.print("[red]Live execution requires --acknowledge-lab[/red]")
+        raise typer.Exit(1)
+
+    t_path = Path(telemetry_file) if telemetry_file else None
+    a_path = Path(alerts_file) if alerts_file else None
+    if t_path and not t_path.exists():
+        console.print(f"[red]Telemetry file not found: {telemetry_file}[/red]")
+        raise typer.Exit(1)
+    if a_path and not a_path.exists():
+        console.print(f"[red]Alerts file not found: {alerts_file}[/red]")
+        raise typer.Exit(1)
+
+    config = _get_config()
+    scenario = get_scenario_by_id(Path(config.scenarios_dir), scenario_id)
+    if not scenario:
+        console.print(f"[red]Scenario not found: {scenario_id}[/red]")
+        raise typer.Exit(1)
+
+    db = _get_db()
+    adapter = WazuhAdapter(config.wazuh) if (config.wazuh.is_configured or a_path) else None
+
+    try:
+        outcome = run_validation_workflow(
+            scenario=scenario,
+            config=config,
+            db=db,
+            adapter=adapter,
+            execute=execute,
+            acknowledge_lab=acknowledge_lab,
+            timeout=timeout,
+            agent_id=agent_id,
+            telemetry_file=t_path,
+            telemetry_source=telemetry_source,
+            alerts_file=a_path,
+            wait_seconds=wait_seconds,
+            generate_reports=not no_report,
+        )
+    except ValueError as exc:
+        db.close()
+        console.print(f"[red]Workflow blocked: {exc}[/red]")
+        raise typer.Exit(1) from exc
+    finally:
+        db.close()
+
+    res = outcome.result
+    console.print(
+        Panel(
+            f"Run ID: {outcome.run.run_id}\n"
+            f"Scenario: {outcome.run.scenario_id}\n"
+            f"Classification: {res.classification.value}\n"
+            f"Monitoring: {res.monitoring_health.value} ({res.monitoring_detail})\n"
+            f"Events Saved: {outcome.events_saved} | Matching Alerts: {len(res.matching_alert_ids)}\n"
+            f"Explanation: {res.explanation}",
+            title="Automated Validation Workflow",
+            border_style="blue",
+        )
+    )
+    for warn in outcome.warnings:
+        console.print(f"[yellow]Warning: {warn}[/yellow]")
+    if outcome.html_report_path:
+        console.print(f"[green]✓ HTML report: {outcome.html_report_path}[/green]")
+    if outcome.json_report_path:
+        console.print(f"[green]✓ JSON report: {outcome.json_report_path}[/green]")
 
 
 # ─── Entry point ─────────────────────────────────────────────────────────

@@ -1,0 +1,44 @@
+id: SF-LIN-001
+name: Linux System Information Discovery
+description: >
+  Executes uname -a and hostname on Linux to inspect kernel, architecture, and
+  host identity. Maps to MITRE ATT&CK T1082 (System Information Discovery).
+os: linux
+attack_mapping:
+  tactic: Discovery
+  technique_id: T1082
+  technique_name: System Information Discovery
+simulation_method: builtin
+risk_level: low
+prerequisites:
+  - Linux operating system
+  - Standard user privileges
+commands:
+  - command: uname
+    args: ["-a"]
+    description: Display kernel name, host, release, and hardware architecture
+  - command: hostname
+    args: []
+    description: Display the system hostname
+expected_telemetry:
+  source: auditd
+  event_ids: []
+  process_names:
+    - uname
+    - hostname
+detection_criteria:
+  siem_rule_ids:
+    - "80790"
+    - "92101"
+  alert_keywords:
+    - uname
+    - hostname
+    - T1082
+  min_rule_level: 3
+timeout_seconds: 30
+cleanup: []
+review_status: reviewed
+version: "1.0"
+references:
+  - https://attack.mitre.org/techniques/T1082/
+  - https://man7.org/linux/man-pages/man1/uname.1.html

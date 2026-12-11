@@ -2,6 +2,38 @@
 
 All notable changes to SentinelForge will be documented in this file.
 
+## [0.2.0] - 2026-12-11
+
+### Added
+- **Wazuh REST API & Indexer Adapter** (`src/sentinelforge/integrations/wazuh/`):
+  - JWT authentication with proactive expiration refresh and 401 retry-once handling.
+  - HTTPS/TLS verification, custom CA certificate support (`WAZUH_CA_CERT`), timeouts, retries, and `offset`/`limit` pagination.
+  - Layered connection diagnostics (`sentinelforge wazuh test-connection`).
+  - Manager and agent health monitoring across 8 explicit states (`sentinelforge wazuh status`, `sentinelforge wazuh agents`).
+  - Wazuh Indexer alert querying (`/wazuh-alerts-*/_search`) and exported file collection with filtering and deduplication (`sentinelforge wazuh alerts`, `sentinelforge wazuh collect`).
+- **Local `.env` Configuration & Secret Redaction** (`src/sentinelforge/core/env.py`, `.env.example`):
+  - Loaded `WAZUH_*` environment settings with Pydantic `SecretStr` and secret scrubbing in exceptions/errors.
+- **Automated Validation Workflow** (`src/sentinelforge/core/workflow.py`, `sentinelforge workflow run`):
+  - 13-step end-to-end validation lifecycle enforcing preflight safety checks and explicit `--acknowledge-lab`.
+- **Advanced Correlation & Explainability** (`src/sentinelforge/detection/`):
+  - Multi-signal correlation across `run_id`, hostname, agent ID, UTC time window, `clock_skew_seconds`, `process_id`, `process_guid`, `parent_process`, `rule_id`, `attack_technique`, `alert_keywords`, and `command_line`.
+  - Alert deduplication (`duplicate_alerts_filtered`), `matched_criteria`, `unmatched_criteria`, `monitoring_detail`, and `inconclusive_reasons`.
+- **Linux `auditd` Ingestion & Cross-Platform Normalization** (`src/sentinelforge/telemetry/linux/`):
+  - File-based `auditd` log parser grouping related records by `(node, audit(epoch:serial))`, decoding hex `PROCTITLE`/`EXECVE` arguments, normalizing timestamps to UTC, and handling incomplete/malformed records resiliently.
+  - Supports `SYSCALL`, `EXECVE`, `PATH`, `CWD`, `PROCTITLE`, `USER_AUTH`, `USER_LOGIN`, `USER_CMD`, `USER_START`, and `CRED_ACQ` records.
+  - Uses a guarded `PATH` (`nametype=NORMAL`) executable fallback only for `SYSCALL` process events when `exe=` is absent.
+  - Added `--source auditd` to `sentinelforge telemetry import`.
+- **Expanded Windows & Linux Discovery Scenarios**:
+  - Windows: `SF-WIN-004` (T1057 Process Discovery), `SF-WIN-005` (T1049 System Network Connections Discovery).
+  - Linux: `SF-LIN-001` (T1082), `SF-LIN-002` (T1033), `SF-LIN-003` (T1016), `SF-LIN-004` (T1057), plus `ps` in `LINUX_ALLOWLIST`.
+- **Evidence Intelligence & Reporting Upgrades** (`src/sentinelforge/core/evidence.py`, `src/sentinelforge/reporting/`):
+  - Structured evidence bundles with SHA-256 artifact integrity hashing (`evidence_sha256`, `events_sha256`, `alerts_sha256`).
+  - Enhanced HTML and JSON reports with platform, monitoring health, matched telemetry/alerts, evidence hashes, known limitations, and strict HTML autoescaping.
+- **Additive SQLite Migrations** (`src/sentinelforge/storage/`):
+  - Transactional v1 → v2 → v3 schema migrations preserving all existing v0.1.0 data.
+- **Test Isolation** (`tests/conftest.py`):
+  - CLI tests now use a temporary database path and never write to the operator's `data/sentinelforge.db`.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

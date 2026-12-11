@@ -2,16 +2,17 @@
 
 ## Prerequisites
 
-- **Python**: Version 3.12 or higher (Python 3.12, 3.13, 3.15+ supported)
+- **Python**: Version 3.12 or higher (verified on Python 3.15.2)
 - **Git**: Installed and available on system PATH
-- **Operating System**: Windows (primary target for Windows discovery simulations), Linux, or macOS
+- **Operating System**: Windows and Linux for live discovery scenarios; macOS supported for CLI, parsing, and reporting
+- **Optional (live Wazuh only)**: reachable Wazuh Manager (`:55000`) and Indexer (`:9200`)
 
 ## Step-by-Step Installation
 
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-org/sentinelforge.git
+git clone https://github.com/hamota268/sentinelforge.git
 cd sentinelforge
 ```
 
