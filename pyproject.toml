@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sentinelforge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Automated Purple Team Validation Platform"
 readme = "README.md"
 license = "MIT"
@@ -27,12 +27,14 @@ dependencies = [
     "pydantic>=2.0.0",
     "pyyaml>=6.0",
     "jinja2>=3.1.0",
+    "requests>=2.31.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
+    "pytest-mock>=3.12.0",
     "ruff>=0.1.0",
 ]
 

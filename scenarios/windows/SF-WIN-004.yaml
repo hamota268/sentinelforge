@@ -1,0 +1,41 @@
+id: SF-WIN-004
+name: Process Discovery
+description: >
+  Executes tasklist.exe to enumerate running processes on the endpoint. Maps to
+  MITRE ATT&CK T1057 (Process Discovery). This is a low-risk, read-only command
+  commonly used during host reconnaissance to identify defensive tools and services.
+os: windows
+attack_mapping:
+  tactic: Discovery
+  technique_id: T1057
+  technique_name: Process Discovery
+simulation_method: builtin
+risk_level: low
+prerequisites:
+  - Windows operating system
+  - Standard user privileges
+commands:
+  - command: tasklist.exe
+    args: []
+    description: List currently running local processes
+expected_telemetry:
+  source: sysmon
+  event_ids: [1]
+  process_names:
+    - tasklist.exe
+detection_criteria:
+  siem_rule_ids:
+    - "92004"
+    - "92054"
+  alert_keywords:
+    - tasklist
+    - process discovery
+    - T1057
+  min_rule_level: 3
+timeout_seconds: 30
+cleanup: []
+review_status: reviewed
+version: "1.0"
+references:
+  - https://attack.mitre.org/techniques/T1057/
+  - https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tasklist

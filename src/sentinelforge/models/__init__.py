@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
 # --- Enums ---
 
@@ -56,6 +56,7 @@ class MonitoringHealth(str, Enum):
 class TelemetrySource(str, Enum):
     SYSMON = "sysmon"
     WAZUH = "wazuh"
+    AUDITD = "auditd"
 
 
 # --- Scenario Models ---
@@ -126,9 +127,11 @@ class SimulationRun(BaseModel):
     scenario_name: str = ""
     hostname: str = ""
     os_type: str = ""
+    agent_id: str = ""
+    wazuh_status: str = ""
     status: ExecutionStatus = ExecutionStatus.DRY_RUN
     dry_run: bool = True
-    start_time: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    start_time: datetime | None = Field(default_factory=lambda: datetime.now(UTC))
     end_time: datetime | None = None
     command_results: list[CommandResult] = Field(default_factory=list)
     error: str | None = None
@@ -140,12 +143,18 @@ class SimulationRun(BaseModel):
 class NormalizedEvent(BaseModel):
     event_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     source: TelemetrySource
+    platform: str = ""
     timestamp: datetime | None = None
     hostname: str = ""
+    agent_id: str = ""
+    source_event_id: str = ""
     event_type: str = ""
     process_name: str = ""
     process_id: int | None = None
+    parent_process_id: int | None = None
+    process_guid: str = ""
     parent_process: str = ""
+    executable_path: str = ""
     command_line: str = ""
     user: str = ""
     rule_id: str = ""
@@ -153,6 +162,7 @@ class NormalizedEvent(BaseModel):
     rule_level: int | None = None
     attack_tactic: str = ""
     attack_technique: str = ""
+    alert_uid: str = ""
     raw_data: dict[str, Any] = Field(default_factory=dict)
     run_id: str = ""
     import_time: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -178,13 +188,77 @@ class ValidationResult(BaseModel):
     evidence: list[MatchEvidence] = Field(default_factory=list)
     events_collected: int = 0
     alerts_observed: int = 0
+    events_considered: int = 0
+    alerts_considered: int = 0
+    duplicate_alerts_filtered: int = 0
+    matched_criteria: list[str] = Field(default_factory=list)
+    unmatched_criteria: list[str] = Field(default_factory=list)
     monitoring_health: MonitoringHealth = MonitoringHealth.UNKNOWN
+    monitoring_detail: str = ""
+    inconclusive_reasons: list[str] = Field(default_factory=list)
+    clock_skew_seconds: float = 0.0
+    evidence_sha256: str = ""
+    evidence_bundle: dict[str, Any] = Field(default_factory=dict)
     explanation: str = ""
     recommendations: list[str] = Field(default_factory=list)
     validated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 # --- Configuration ---
+
+
+class WazuhConfig(BaseModel):
+    """Wazuh Manager and Indexer API configuration."""
+
+    host: str = Field(default="")
+    port: int = Field(default=55000, ge=1, le=65535)
+    username: str = Field(default="")
+    password: SecretStr = Field(default=SecretStr(""))
+    verify_tls: bool = Field(default=True)
+    ca_cert: str = Field(default="")
+    timeout: int = Field(default=10, ge=1, le=300)
+    max_retries: int = Field(default=3, ge=0, le=10)
+    indexer_host: str = Field(default="")
+    indexer_port: int = Field(default=9200, ge=1, le=65535)
+    indexer_username: str = Field(default="")
+    indexer_password: SecretStr = Field(default=SecretStr(""))
+
+    @property
+    def is_configured(self) -> bool:
+        """Return True when minimum manager connection fields are populated."""
+        return bool(
+            self.host.strip() and self.username.strip() and self.password.get_secret_value()
+        )
+
+    def effective_indexer_host(self) -> str:
+        """Return configured indexer host, or fall back to manager host."""
+        return self.indexer_host.strip() or self.host.strip()
+
+    def effective_indexer_username(self) -> str:
+        """Return configured indexer username, or fall back to manager username."""
+        return self.indexer_username.strip() or self.username.strip()
+
+    def effective_indexer_password(self) -> str:
+        """Return configured indexer password, or fall back to manager password."""
+        idx_pw = self.indexer_password.get_secret_value()
+        return idx_pw if idx_pw else self.password.get_secret_value()
+
+    def validate_settings(self) -> list[str]:
+        """Validate Wazuh configuration settings without revealing secrets."""
+        issues: list[str] = []
+        if not self.host.strip():
+            issues.append("WAZUH_HOST is not configured.")
+        if not self.username.strip():
+            issues.append("WAZUH_USERNAME is not configured.")
+        if not self.password.get_secret_value():
+            issues.append("WAZUH_PASSWORD is not configured.")
+        if self.ca_cert.strip():
+            from pathlib import Path
+
+            ca_path = Path(self.ca_cert.strip())
+            if not ca_path.exists() or not ca_path.is_file():
+                issues.append(f"WAZUH_CA_CERT file not found: {self.ca_cert}")
+        return issues
 
 
 class AppConfig(BaseModel):
@@ -195,4 +269,6 @@ class AppConfig(BaseModel):
     default_timeout: int = Field(default=30)
     detection_window_seconds: int = Field(default=300)
     grace_period_seconds: int = Field(default=60)
+    clock_skew_seconds: float = Field(default=0.0)
     log_level: str = Field(default="INFO")
+    wazuh: WazuhConfig = Field(default_factory=WazuhConfig)

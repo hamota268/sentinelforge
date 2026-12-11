@@ -26,7 +26,7 @@ def test_individual_html_and_json_reports():
             run_id="testrun12345678",
             scenario_id="SF-WIN-001",
             scenario_name="System Information Discovery",
-            hostname="ANIMAL",
+            hostname="testhost",
             status=ExecutionStatus.SUCCESS,
             dry_run=False,
             start_time=now,

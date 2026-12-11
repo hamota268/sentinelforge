@@ -1,0 +1,8 @@
+node=linux-lab type=SYSCALL msg=audit(1796670001.250:101): arch=c000003e syscall=59 success=yes exit=0 a0=55a1 a1=55a2 a2=55a3 a3=0 items=2 ppid=2100 pid=4810 auid=1000 uid=1000 gid=1000 euid=1000 suid=1000 fsuid=1000 egid=1000 sgid=1000 fsgid=1000 tty=pts0 ses=3 comm="uname" exe="/usr/bin/uname" key="T1082_discovery"
+node=linux-lab type=EXECVE msg=audit(1796670001.250:101): argc=2 a0="uname" a1="-a"
+node=linux-lab type=CWD msg=audit(1796670001.250:101): cwd="/home/analyst"
+node=linux-lab type=PATH msg=audit(1796670001.250:101): item=0 name="/usr/bin/uname" inode=12345 dev=08:01 mode=0100755 ouid=0 ogid=0 rdev=00:00 nametype=NORMAL
+node=linux-lab type=PROCTITLE msg=audit(1796670001.250:101): proctitle=756E616D65002D61
+node=linux-lab type=SYSCALL msg=audit(1796670005.500:102): arch=c000003e syscall=59 success=yes exit=0 ppid=2100 pid=4815 auid=1000 uid=1000 euid=1000 comm="ps" exe="/usr/bin/ps" key="92104"
+node=linux-lab type=EXECVE msg=audit(1796670005.500:102): argc=2 a0="ps" a1="-ef"
+node=linux-lab type=PROCTITLE msg=audit(1796670005.500:102): proctitle=7073002D6566

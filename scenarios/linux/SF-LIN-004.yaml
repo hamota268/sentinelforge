@@ -1,0 +1,40 @@
+id: SF-LIN-004
+name: Linux Process Discovery
+description: >
+  Executes ps -ef on Linux to enumerate running processes. Maps to MITRE ATT&CK
+  T1057 (Process Discovery). This is a low-risk, read-only reconnaissance command.
+os: linux
+attack_mapping:
+  tactic: Discovery
+  technique_id: T1057
+  technique_name: Process Discovery
+simulation_method: builtin
+risk_level: low
+prerequisites:
+  - Linux operating system
+  - Standard user privileges
+commands:
+  - command: ps
+    args: ["-ef"]
+    description: Display full-format listing of running processes
+expected_telemetry:
+  source: auditd
+  event_ids: []
+  process_names:
+    - ps
+detection_criteria:
+  siem_rule_ids:
+    - "80793"
+    - "92104"
+  alert_keywords:
+    - ps
+    - process discovery
+    - T1057
+  min_rule_level: 3
+timeout_seconds: 30
+cleanup: []
+review_status: reviewed
+version: "1.0"
+references:
+  - https://attack.mitre.org/techniques/T1057/
+  - https://man7.org/linux/man-pages/man1/ps.1.html

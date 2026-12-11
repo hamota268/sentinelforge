@@ -1,0 +1,44 @@
+id: SF-LIN-002
+name: Linux System Owner/User Discovery
+description: >
+  Executes id and whoami on Linux to inspect current user, UID/GID, and group
+  memberships. Maps to MITRE ATT&CK T1033 (System Owner/User Discovery).
+os: linux
+attack_mapping:
+  tactic: Discovery
+  technique_id: T1033
+  technique_name: System Owner/User Discovery
+simulation_method: builtin
+risk_level: low
+prerequisites:
+  - Linux operating system
+  - Standard user privileges
+commands:
+  - command: id
+    args: []
+    description: Print real and effective user and group IDs
+  - command: whoami
+    args: []
+    description: Print effective username
+expected_telemetry:
+  source: auditd
+  event_ids: []
+  process_names:
+    - id
+    - whoami
+detection_criteria:
+  siem_rule_ids:
+    - "80791"
+    - "92102"
+  alert_keywords:
+    - whoami
+    - id
+    - T1033
+  min_rule_level: 3
+timeout_seconds: 30
+cleanup: []
+review_status: reviewed
+version: "1.0"
+references:
+  - https://attack.mitre.org/techniques/T1033/
+  - https://man7.org/linux/man-pages/man1/id.1.html

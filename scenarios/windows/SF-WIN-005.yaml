@@ -1,0 +1,41 @@
+id: SF-WIN-005
+name: System Network Connections Discovery
+description: >
+  Executes netstat.exe -ano to list active TCP/UDP network connections and
+  listening ports. Maps to MITRE ATT&CK T1049 (System Network Connections
+  Discovery). This is a low-risk, read-only discovery command.
+os: windows
+attack_mapping:
+  tactic: Discovery
+  technique_id: T1049
+  technique_name: System Network Connections Discovery
+simulation_method: builtin
+risk_level: low
+prerequisites:
+  - Windows operating system
+  - Standard user privileges
+commands:
+  - command: netstat.exe
+    args: ["-ano"]
+    description: Display active network connections and listening ports with owning PIDs
+expected_telemetry:
+  source: sysmon
+  event_ids: [1]
+  process_names:
+    - netstat.exe
+detection_criteria:
+  siem_rule_ids:
+    - "92005"
+    - "92055"
+  alert_keywords:
+    - netstat
+    - network connections discovery
+    - T1049
+  min_rule_level: 3
+timeout_seconds: 30
+cleanup: []
+review_status: reviewed
+version: "1.0"
+references:
+  - https://attack.mitre.org/techniques/T1049/
+  - https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netstat

@@ -69,7 +69,8 @@ def _extract_sysmon_event(record: dict[str, Any]) -> NormalizedEvent:
     event_id_raw = record.get("EventID") or system_data.get("EventID") or record.get("event_id")
     event_type = str(event_id_raw) if event_id_raw else ""
 
-    process_name = event_data.get("Image", "") or event_data.get("OriginalFileName", "")
+    executable_path = event_data.get("Image", "") or event_data.get("OriginalFileName", "")
+    process_name = executable_path
     # Extract just the process name from path
     if process_name and ("\\" in process_name or "/" in process_name):
         process_name = process_name.rsplit("\\", 1)[-1].rsplit("/", 1)[-1]
@@ -82,6 +83,16 @@ def _extract_sysmon_event(record: dict[str, Any]) -> NormalizedEvent:
         except (ValueError, TypeError):
             pass
 
+    process_guid = str(event_data.get("ProcessGuid", "") or "")
+    parent_process_id = None
+    ppid_raw = event_data.get("ParentProcessId") or event_data.get("parent_process_id")
+    if ppid_raw is not None:
+        try:
+            parent_process_id = int(ppid_raw)
+        except (ValueError, TypeError):
+            pass
+
+    source_event_id = str(system_data.get("EventRecordID") or record.get("EventRecordID") or "")
     parent_process = event_data.get("ParentImage", "")
     if parent_process and ("\\" in parent_process or "/" in parent_process):
         parent_process = parent_process.rsplit("\\", 1)[-1].rsplit("/", 1)[-1]
@@ -91,12 +102,17 @@ def _extract_sysmon_event(record: dict[str, Any]) -> NormalizedEvent:
 
     return NormalizedEvent(
         source=TelemetrySource.SYSMON,
+        platform="windows",
         timestamp=timestamp,
         hostname=hostname,
+        source_event_id=source_event_id,
         event_type=event_type,
         process_name=process_name,
         process_id=process_id,
+        parent_process_id=parent_process_id,
+        process_guid=process_guid,
         parent_process=parent_process,
+        executable_path=executable_path,
         command_line=command_line,
         user=user,
         raw_data=record,
@@ -167,6 +183,9 @@ def _extract_wazuh_event(record: dict[str, Any]) -> NormalizedEvent:
 
     # Agent/hostname
     agent = record.get("agent", {})
+    if not isinstance(agent, dict):
+        agent = {}
+    agent_id = str(agent.get("id", ""))
     hostname = (
         agent.get("name", "")
         or record.get("hostname", "")
@@ -229,6 +248,7 @@ def _extract_wazuh_event(record: dict[str, Any]) -> NormalizedEvent:
         source=TelemetrySource.WAZUH,
         timestamp=timestamp,
         hostname=hostname,
+        agent_id=agent_id,
         event_type=event_type,
         process_name=process_name,
         process_id=process_id,
@@ -297,3 +317,18 @@ def ingest_wazuh(file_path: Path, run_id: str = "") -> list[NormalizedEvent]:
 
     logger.info("Ingested %d Wazuh events from %s", len(events), file_path)
     return events
+
+
+from sentinelforge.telemetry.linux.auditd import (  # noqa: E402
+    ingest_auditd,
+    ingest_auditd_with_report,
+)
+
+__all__ = [
+    "TelemetryError",
+    "ingest_auditd",
+    "ingest_auditd_with_report",
+    "ingest_sysmon",
+    "ingest_wazuh",
+    "parse_timestamp",
+]

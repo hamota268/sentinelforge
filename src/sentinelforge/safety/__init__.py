@@ -36,26 +36,49 @@ LINUX_ALLOWLIST: set[str] = {
     "cat",
     "netstat",
     "ss",
+    "ps",
 }
+
+_DISALLOWED_SHELL_TOKENS: tuple[str, ...] = (";", "|", "&", "`", "$(", ">", "<", "\n", "\r")
 
 
 class SafetyError(Exception):
     """Raised when a safety check fails."""
 
 
-def get_allowlist() -> set[str]:
-    """Return the allowlist for the current operating system."""
-    if platform.system().lower() == "windows":
+def get_allowlist(os_name: str | None = None) -> set[str]:
+    """Return the allowlist for the specified or current operating system."""
+    target = (os_name or platform.system()).strip().lower()
+    if target == "windows":
         return WINDOWS_ALLOWLIST
+    if target in ("linux", "macos", "darwin"):
+        return LINUX_ALLOWLIST
+    if target == "any":
+        return WINDOWS_ALLOWLIST | LINUX_ALLOWLIST
     return LINUX_ALLOWLIST
 
 
-def check_command_allowed(command: str) -> bool:
-    """Check if a command is in the allowlist."""
-    allowlist = get_allowlist()
+def check_command_allowed(command: str, os_name: str | None = None) -> bool:
+    """Check if a command is in the allowlist and free of shell metacharacters."""
+    if not command or not command.strip():
+        return False
+    if any(tok in command for tok in _DISALLOWED_SHELL_TOKENS):
+        return False
+    allowlist = get_allowlist(os_name)
     # Only check the base command name, not the full path
     base_cmd = command.rsplit("\\", 1)[-1].rsplit("/", 1)[-1].lower()
     return base_cmd in {c.lower() for c in allowlist}
+
+
+def check_args_safe(args: list[str]) -> list[str]:
+    """Ensure command argument arrays do not contain shell injection metacharacters."""
+    issues: list[str] = []
+    for arg in args:
+        for tok in _DISALLOWED_SHELL_TOKENS:
+            if tok in arg:
+                issues.append(f"Argument '{arg}' contains disallowed token '{tok}'")
+                break
+    return issues
 
 
 def validate_execution_safety(scenario: Scenario, acknowledge_lab: bool = False) -> list[str]:
@@ -79,10 +102,11 @@ def validate_execution_safety(scenario: Scenario, acknowledge_lab: bool = False)
     if not acknowledge_lab:
         violations.append("Lab environment acknowledgment required. Use --acknowledge-lab flag.")
 
-    # Validate every command is allowlisted
+    # Validate every command is allowlisted and arguments are clean
     for cmd in scenario.commands:
         if not check_command_allowed(cmd.command):
             violations.append(f"Command '{cmd.command}' is not in the safety allowlist")
+        violations.extend(check_args_safe(cmd.args))
 
     return violations
 

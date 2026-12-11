@@ -103,9 +103,7 @@ def test_execute_simulation_allowlisted_live():
         )
 
         run = execute_simulation(scenario, acknowledge_lab=True)
-        assert run.status == ExecutionStatus.SUCCESS, (
-            f"Execution failed with error: {run.error}"
-        )
+        assert run.status == ExecutionStatus.SUCCESS, f"Execution failed with error: {run.error}"
         assert len(run.command_results) == 1
         assert run.command_results[0].exit_code == 0
         assert len(run.command_results[0].stdout.strip()) > 0

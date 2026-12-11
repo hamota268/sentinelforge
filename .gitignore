@@ -22,6 +22,9 @@ build/
 
 # Data and reports (user-generated)
 data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.db-journal
 reports/*.html
 reports/*.json
 !reports/.gitkeep
@@ -30,6 +33,10 @@ reports/*.json
 # Environment
 .env
 *.log
+
+# Required synthetic auditd fixtures/samples (do not ignore)
+!examples/sample_auditd.log
+!tests/fixtures/*.log
 
 # OS
 Thumbs.db

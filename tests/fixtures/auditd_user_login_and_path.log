@@ -1,0 +1,7 @@
+node=linux-a type=SYSCALL msg=audit(1796670020.100:301): arch=c000003e syscall=59 success=yes pid=6001 ppid=5999 uid=1000 auid=1000 comm="whoami" key="T1033_discovery"
+node=linux-a type=PATH msg=audit(1796670020.100:301): item=0 name="/usr/bin/whoami" inode=222 dev=08:01 mode=0100755 nametype=NORMAL
+node=linux-a type=CWD msg=audit(1796670020.100:301): cwd="/home/analyst"
+node=linux-a type=USER_LOGIN msg=audit(1796670030.200:302): pid=7000 uid=0 auid=1001 ses=5 subj=unconfined msg='op=login id=1001 exe="/usr/sbin/sshd" hostname=10.0.0.5 addr=10.0.0.5 terminal=/dev/pts/1 res=success' acct="analyst"
+node=linux-b type=SYSCALL msg=audit(1796670040.300:303): arch=c000003e syscall=59 pid=8001 uid=1000 comm="id" exe="/usr/bin/id"
+node=linux-a type=SYSCALL msg=audit(1796670040.300:303): arch=c000003e syscall=59 pid=8002 uid=1000 comm="id" exe="/usr/bin/id"
+node=linux-a type=PATH msg=audit(1796670050.400:304): item=0 name="/etc/passwd" inode=333 dev=08:01 mode=0100644 nametype=NORMAL
