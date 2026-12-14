@@ -16,12 +16,19 @@
 - [x] Additional Windows (`T1057`, `T1049`) and Linux (`T1082`, `T1033`, `T1016`, `T1057`) discovery scenarios.
 
 > **Verification note:** Wazuh integration is mock/unit tested; live Wazuh
-> connectivity and live auditd log collection were not verified in this release.
+> connectivity and live auditd log collection have not been verified in the
+> current release.
 
-## v0.3.0 — SIEM & Detection Engineering Expansion
+## v0.3.1 — Interactive CLI Upgrade (Completed)
+- [x] Interactive terminal menu covering every verified command, with shared services, validated prompts, live-execution confirmations, and secret-safe output.
+- [x] Menu-based access to dashboard, system checks, scenarios, simulations, telemetry, validation, results, reports, Wazuh operations, and the synthetic demo.
+- [x] Traditional argument-driven CLI retained for automation and scripting.
+- [x] Interactive integration and prompt-validation tests.
+
+## Next — SIEM & Detection Engineering Expansion
 - [ ] Splunk HTTP Event Collector (HEC) and Search API adapter.
 - [ ] Elastic Security (Elasticsearch) query integration.
-- [ ] Live Linux eBPF / streaming telemetry collector (explicitly out of scope for v0.2.0).
+- [ ] Live Linux eBPF / streaming telemetry collector (not implemented).
 - [ ] Sigma rule translation and automated test case generation.
 - [ ] Atomic Red Team YAML scenario importer with safety sandboxing.
 

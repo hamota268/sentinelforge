@@ -7,15 +7,17 @@ Thank you for your interest in contributing to SentinelForge!
 1. Clone the repository.
 2. Create a virtual environment: `python -m venv .venv`
 3. Activate it and install dev dependencies: `pip install -e ".[dev]"`
-4. Run tests: `pytest`
-5. Run linter: `ruff check src/ tests/`
+4. Run tests: `pytest -p no:cacheprovider -q`
+5. Run lint and format checks: `ruff check src tests` and `ruff format --check src tests`
+6. Sanity-check the interactive menu with `sentinelforge` before submitting interface changes.
 
 ## Guidelines
 
 - Follow PEP 8 and use type hints.
-- Write tests for new features.
+- Write tests for new features, including interactive menu flows where applicable.
 - Keep dependencies minimal.
 - Never add destructive or offensive capabilities.
+- Never commit credentials, `.env` files, or machine-specific configuration.
 - All new scenarios must be reviewed before merging.
 
 ## Scenario Contributions

@@ -13,8 +13,8 @@ SentinelForge is strictly engineered for defensive control validation. It adhere
 7. **No EDR Evasion**: No unhooking, direct syscalls, process injection, or AMSI patching.
 8. **Explicit Review Requirement**: Unreviewed scenarios (`review_status: unreviewed`) cannot be executed.
 9. **Dry-Run by Default**: Safe command preview without execution.
-10. **Mandatory Lab Acknowledgment**: Live execution requires `--acknowledge-lab`.
-11. **File-Based Linux Telemetry Only**: v0.2.0 parses exported `auditd` files. It does not install, configure, restart, or read live auditd state, and does not require root.
+10. **Mandatory Lab Acknowledgment**: Live execution requires `--acknowledge-lab`. In the interactive menu, live simulations and live workflows require two explicit confirmations: one for the displayed commands and one for lab authorization.
+11. **File-Based Linux Telemetry Only**: SentinelForge parses exported `auditd` files. It does not install, configure, restart, or read live auditd state, and does not require root.
 12. **No Wide Live Log Access**: Reading system log paths requires separate explicit authorization; tests and demos use synthetic fixtures only.
 13. **Evidence Is Not Proof of Authenticity**: SHA-256 hashes detect post-collection modification. They do not authenticate the upstream log source, establish chain of custody, or replace digital signatures.
 14. **Sensitive Data Minimization**: Evidence bundles contain summarized fields, not full raw telemetry payloads, and never include passwords, tokens, or API keys.

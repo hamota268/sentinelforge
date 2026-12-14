@@ -13,11 +13,8 @@ from rich.table import Table
 from sentinelforge.models import (
     AppConfig,
     DetectionClassification,
-    ExecutionStatus,
     MonitoringHealth,
-    NormalizedEvent,
     SimulationRun,
-    TelemetrySource,
     ValidationResult,
 )
 
@@ -752,11 +749,7 @@ def report_campaign():
 @app.command()
 def demo():
     """Run a self-contained demonstration with synthetic data."""
-    import uuid
-
-    from sentinelforge.detection import correlate_events
-    from sentinelforge.reporting import ReportGenerator
-    from sentinelforge.scenarios import load_all_scenarios
+    from sentinelforge.services.demo import run_demo
     from sentinelforge.storage import Database
 
     console.print(
@@ -772,228 +765,42 @@ def demo():
     config = _get_config()
     db = Database(config.db_path)
     db.initialize()
+    try:
+        outcome = run_demo(config, db)
+    finally:
+        db.close()
 
-    scenarios = load_all_scenarios(Path(config.scenarios_dir))
-    if not scenarios:
+    if outcome is None:
         console.print("[red]No scenarios found. Run 'sentinelforge init' first.[/red]")
         return
 
-    scenario_map = {s.id: s for s in scenarios}
-    all_runs: list[SimulationRun] = []
-    all_results: list[ValidationResult] = []
+    for step in outcome.steps:
+        console.print(f"\n[cyan]━━━ {step.label} ━━━[/cyan]")
+        _print_demo_result(step.run, step.result)
 
-    # --- Demo 1: DETECTED scenario (SF-WIN-001) ---
-    console.print("\n[cyan]━━━ Demo 1: Simulating DETECTED scenario ━━━[/cyan]")
-
-    sc1 = scenario_map.get("SF-WIN-001", scenarios[0])
-    now = datetime.now(UTC)
-    run1_id = str(uuid.uuid4())
-
-    run1 = SimulationRun(
-        run_id=run1_id,
-        scenario_id=sc1.id,
-        scenario_name=sc1.name,
-        hostname="YOURPC",
-        os_type="Windows",
-        status=ExecutionStatus.SUCCESS,
-        dry_run=False,
-        start_time=now - timedelta(minutes=5),
-        end_time=now - timedelta(minutes=4, seconds=55),
-    )
-    db.save_run(run1)
-    all_runs.append(run1)
-
-    # Synthetic Sysmon telemetry
-    sysmon_events = [
-        NormalizedEvent(
-            source=TelemetrySource.SYSMON,
-            timestamp=now - timedelta(minutes=4, seconds=58),
-            hostname="yourpc",
-            event_type="1",
-            process_name="hostname.exe",
-            process_id=4321,
-            parent_process="cmd.exe",
-            command_line="hostname.exe",
-            user="LAB\\analyst",
-            run_id=run1_id,
-        ),
-    ]
-
-    # Synthetic Wazuh alert - matching
-    wazuh_events = [
-        NormalizedEvent(
-            source=TelemetrySource.WAZUH,
-            timestamp=now - timedelta(minutes=4, seconds=50),
-            hostname="yourpc",
-            event_type="92001",
-            process_name="hostname.exe",
-            command_line="hostname.exe",
-            rule_id="92001",
-            rule_description="Sysmon - Process creation: hostname.exe [SYNTHETIC]",
-            rule_level=5,
-            attack_tactic="Discovery",
-            attack_technique="T1082",
-            run_id=run1_id,
-        ),
-    ]
-
-    all_events_1 = sysmon_events + wazuh_events
-    db.save_events(all_events_1)
-
-    result1 = correlate_events(
-        run=run1,
-        scenario=sc1,
-        events=all_events_1,
-        monitoring_health=MonitoringHealth.HEALTHY,
-        detection_window_seconds=config.detection_window_seconds,
-        grace_period_seconds=config.grace_period_seconds,
-    )
-    db.save_result(result1)
-    all_results.append(result1)
-
-    _print_demo_result(run1, result1)
-
-    # --- Demo 2: NOT_DETECTED scenario (SF-WIN-002) ---
-    console.print("\n[cyan]━━━ Demo 2: Simulating NOT_DETECTED scenario ━━━[/cyan]")
-
-    sc2 = scenario_map.get("SF-WIN-002", scenarios[min(1, len(scenarios) - 1)])
-    run2_id = str(uuid.uuid4())
-
-    run2 = SimulationRun(
-        run_id=run2_id,
-        scenario_id=sc2.id,
-        scenario_name=sc2.name,
-        hostname="YOURPC",
-        os_type="Windows",
-        status=ExecutionStatus.SUCCESS,
-        dry_run=False,
-        start_time=now - timedelta(minutes=3),
-        end_time=now - timedelta(minutes=2, seconds=55),
-    )
-    db.save_run(run2)
-    all_runs.append(run2)
-
-    # Sysmon events exist but no matching Wazuh alert
-    sysmon_only = [
-        NormalizedEvent(
-            source=TelemetrySource.SYSMON,
-            timestamp=now - timedelta(minutes=2, seconds=58),
-            hostname="yourpc",
-            event_type="1",
-            process_name="whoami.exe",
-            process_id=5678,
-            parent_process="cmd.exe",
-            command_line="whoami.exe /all",
-            user="LAB\\analyst",
-            run_id=run2_id,
-        ),
-    ]
-
-    # Unrelated Wazuh alert (should NOT match)
-    unrelated_wazuh = [
-        NormalizedEvent(
-            source=TelemetrySource.WAZUH,
-            timestamp=now - timedelta(minutes=2, seconds=45),
-            hostname="yourpc",
-            event_type="5502",
-            rule_id="5502",
-            rule_description="Login session opened [SYNTHETIC]",
-            rule_level=3,
-            run_id=run2_id,
-        ),
-    ]
-
-    all_events_2 = sysmon_only + unrelated_wazuh
-    db.save_events(all_events_2)
-
-    result2 = correlate_events(
-        run=run2,
-        scenario=sc2,
-        events=all_events_2,
-        monitoring_health=MonitoringHealth.HEALTHY,
-        detection_window_seconds=config.detection_window_seconds,
-        grace_period_seconds=config.grace_period_seconds,
-    )
-    db.save_result(result2)
-    all_results.append(result2)
-
-    _print_demo_result(run2, result2)
-
-    # --- Demo 3: INCONCLUSIVE scenario (SF-WIN-003) ---
-    console.print("\n[cyan]━━━ Demo 3: Simulating INCONCLUSIVE scenario ━━━[/cyan]")
-
-    sc3 = scenario_map.get("SF-WIN-003", scenarios[min(2, len(scenarios) - 1)])
-    run3_id = str(uuid.uuid4())
-
-    run3 = SimulationRun(
-        run_id=run3_id,
-        scenario_id=sc3.id,
-        scenario_name=sc3.name,
-        hostname="YOURPC",
-        os_type="Windows",
-        status=ExecutionStatus.SUCCESS,
-        dry_run=False,
-        start_time=now - timedelta(minutes=1),
-        end_time=now - timedelta(seconds=55),
-    )
-    db.save_run(run3)
-    all_runs.append(run3)
-
-    # No events at all, monitoring health unknown
-    result3 = correlate_events(
-        run=run3,
-        scenario=sc3,
-        events=[],
-        monitoring_health=MonitoringHealth.UNKNOWN,
-        detection_window_seconds=config.detection_window_seconds,
-        grace_period_seconds=config.grace_period_seconds,
-    )
-    db.save_result(result3)
-    all_results.append(result3)
-
-    _print_demo_result(run3, result3)
-
-    # --- Generate reports ---
     console.print("\n[cyan]━━━ Generating Reports ━━━[/cyan]")
+    for path in outcome.individual_html:
+        console.print(f"  [green]✔ Individual report: {path}[/green]")
+    if outcome.campaign_html:
+        console.print(f"  [green]✔ Campaign HTML: {outcome.campaign_html}[/green]")
+    if outcome.campaign_json:
+        console.print(f"  [green]✔ Campaign JSON: {outcome.campaign_json}[/green]")
 
-    reporter = ReportGenerator(
-        templates_dir=Path(config.templates_dir),
-        reports_dir=Path(config.reports_dir),
-    )
-
-    for run_item, result_item in zip(all_runs, all_results):
-        sc = scenario_map.get(run_item.scenario_id)
-        attack_tech = ""
-        if sc:
-            attack_tech = f"{sc.attack_mapping.technique_id} — {sc.attack_mapping.technique_name}"
-        path = reporter.generate_individual_html(run_item, result_item, attack_tech, synthetic=True)
-        console.print(f"  [green]✓ Individual report: {path}[/green]")
-
-    campaign_path = reporter.generate_campaign_html(
-        all_runs, all_results, scenario_map, synthetic=True
-    )
-    campaign_json = reporter.generate_campaign_json(
-        all_runs, all_results, scenario_map, synthetic=True
-    )
-
-    console.print(f"  [green]✓ Campaign HTML: {campaign_path}[/green]")
-    console.print(f"  [green]✓ Campaign JSON: {campaign_json}[/green]")
-
-    # --- Summary ---
+    counts = {classification: 0 for classification in DetectionClassification}
+    for step in outcome.steps:
+        counts[step.result.classification] += 1
     console.print(
         Panel(
             "[bold]Demo Complete![/bold]\n\n"
-            f"  Scenarios tested: {len(all_results)}\n"
-            f"  DETECTED: {sum(1 for r in all_results if r.classification == DetectionClassification.DETECTED)}\n"
-            f"  NOT_DETECTED: {sum(1 for r in all_results if r.classification == DetectionClassification.NOT_DETECTED)}\n"
-            f"  INCONCLUSIVE: {sum(1 for r in all_results if r.classification == DetectionClassification.INCONCLUSIVE)}\n\n"
-            "[yellow]⚠️  All data is SYNTHETIC — for demonstration only[/yellow]",
-            title="🛡️ Demo Summary",
+            f"  Scenarios tested: {len(outcome.steps)}\n"
+            f"  DETECTED: {counts[DetectionClassification.DETECTED]}\n"
+            f"  NOT_DETECTED: {counts[DetectionClassification.NOT_DETECTED]}\n"
+            f"  INCONCLUSIVE: {counts[DetectionClassification.INCONCLUSIVE]}\n\n"
+            "[yellow]All data is SYNTHETIC - for demonstration only[/yellow]",
+            title="Demo Summary",
             border_style="green",
         )
     )
-
-    db.close()
 
 
 def _print_demo_result(run: SimulationRun, result: ValidationResult):
@@ -1425,7 +1232,17 @@ def workflow_run(
 
 
 def app_entry():
-    """Main entry point for the CLI."""
+    """Main entry point for the CLI.
+
+    Launching with no arguments opens the interactive menu. Any argument keeps
+    the original argument-driven CLI behaviour, so scripts remain compatible.
+    """
+    import sys
+
+    if len(sys.argv) == 1:
+        from sentinelforge.interactive import run_interactive
+
+        raise SystemExit(run_interactive())
     app()
 
 

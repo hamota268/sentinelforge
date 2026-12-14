@@ -16,8 +16,8 @@ SentinelForge is a **security validation tool** designed for use in **authorized
 
 ## Reporting a Vulnerability
 
-If you discover a security issue in SentinelForge, please report it responsibly by opening a private issue or contacting the maintainers directly.
+If you discover a security issue in SentinelForge, please report it responsibly by opening a private security advisory on the project repository or contacting the maintainers directly. Do not disclose the issue publicly before it has been reviewed.
 
 ## Disclaimer
 
-SentinelForge is a **portfolio/educational project**. It is not intended for use in production environments without thorough review and authorization. Always obtain written permission before running any security testing tools.
+SentinelForge is intended for **authorized laboratory and educational use**. It is not intended for production environments without thorough review and authorization. Always obtain written permission before running any security testing tools.

@@ -1,4 +1,4 @@
-"""Integration tests for Day 2 CLI auditd ingestion, Linux scenarios, and version."""
+"""Integration tests for CLI auditd ingestion, Linux scenarios, and version reporting."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from sentinelforge.storage import Database
 runner = CliRunner()
 
 
-def test_cli_version_v020():
+def test_cli_version():
     res = runner.invoke(app, ["--version"])
     assert res.exit_code == 0
     assert __version__ in res.stdout

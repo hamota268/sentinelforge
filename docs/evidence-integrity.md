@@ -1,6 +1,6 @@
 # Evidence Integrity & SHA-256 Hashing
 
-Every validated run stores a structured evidence bundle. v0.2.0 adds
+Every validated run stores a structured evidence bundle. SentinelForge adds
 deterministic SHA-256 artifact hashes so an operator can detect accidental or
 malicious post-collection modification of the stored evidence.
 

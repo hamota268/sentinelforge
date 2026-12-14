@@ -1,5 +1,50 @@
 # Usage Guide
 
+## Interactive Menu (Default)
+
+Launch SentinelForge with no arguments to open the numbered terminal menu:
+
+```bash
+sentinelforge
+```
+
+The menu provides guided access to every command in this guide:
+
+1. Enter a category number, then an action number.
+2. Enter `0` to return to the main menu or exit.
+3. Invalid values are rejected and the prompt repeats.
+4. `Ctrl+C` or end-of-input exits without running further actions.
+
+Categories: Dashboard, Environment & System, Attack Scenarios, Attack
+Simulation, Telemetry Collection, Detection Validation, Results & Evidence,
+Reports & Exports, Wazuh SIEM, Synthetic Demo, Help & Documentation, and a
+Roadmap section whose unimplemented entries are explicitly labeled unavailable.
+
+Typical guided flow:
+
+```text
+Environment & System -> Initialize project
+Synthetic Demo -> Run synthetic demo
+Attack Scenarios -> List scenarios
+Attack Simulation -> Run scenario (dry-run)
+Telemetry Collection -> Import Windows Sysmon file
+Detection Validation -> Validate run (manual monitoring health)
+Reports & Exports -> Generate individual report
+```
+
+Live simulations and live workflows display the exact allowlisted commands and
+require two confirmations: execution approval and lab authorization. Passwords
+are never shown. Dry-runs never execute commands.
+
+The menu and the CLI reuse the same engine functions, safety checks, storage, and
+report formats. See the [Interactive Menu Guide](interactive-menu.md) for the
+full menu tree, workflow walkthroughs, and the command-to-menu parity matrix.
+
+**Non-interactive use:** any argument bypasses the menu and uses the commands
+below. Existing scripts and exit codes are unchanged.
+
+---
+
 ## Command Reference
 
 ### Initialization & System Checks
@@ -97,8 +142,9 @@ sentinelforge wazuh alerts --minutes 60
 sentinelforge wazuh collect --run-id <RUN_ID>
 ```
 
-Live Wazuh calls require `WAZUH_*` configuration in `.env`. They have not been
-verified against a real deployment in this workspace.
+Live Wazuh calls require `WAZUH_*` configuration in `.env`. Wazuh Manager and
+Indexer connectivity has not been verified against a live deployment in this
+release.
 
 ---
 

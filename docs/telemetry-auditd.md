@@ -1,6 +1,6 @@
 # Linux auditd Telemetry Ingestion
 
-SentinelForge v0.2.0 supports **file-based** ingestion of standard Linux `auditd`
+SentinelForge supports **file-based** ingestion of standard Linux `auditd`
 logs. No auditd installation, configuration, root access, or live system log
 access is required to parse exported log files.
 
@@ -8,8 +8,8 @@ access is required to parse exported log files.
 
 - **Supported:** exported `auditd` log files using the standard
   `type=... msg=audit(epoch:serial): ...` format.
-- **Not supported in v0.2.0:** live log tailing, the audit dispatcher socket,
-  eBPF collection, kernel module management, and automatic auditd
+- **Not supported:** live log tailing, the audit dispatcher socket, eBPF
+  collection, kernel module management, and automatic auditd
   installation/configuration. These require separate authorization and are
   explicitly out of scope.
 

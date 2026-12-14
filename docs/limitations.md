@@ -1,8 +1,8 @@
 # Known Limitations & Operating Boundaries
 
-## 1. Scope Limitations of v0.2.0
+## 1. Scope Limitations of v0.3.1
 
-- **Discovery Focus**: v0.2.0 covers low-risk discovery techniques only:
+- **Discovery Focus**: v0.3.1 covers low-risk discovery techniques only:
   Windows T1082, T1033, T1016, T1057, T1049 and Linux T1082, T1033, T1016,
   T1057. No execution, persistence, privilege escalation, lateral movement,
   credential access, or evasion techniques are implemented.
@@ -14,8 +14,7 @@
   connectivity against a real Wazuh deployment has not been verified.
 - **Single Host Emulation**: Commands run locally on the current endpoint;
   multi-host orchestration is not implemented.
-- **No GUI / Dashboard**: SentinelForge is CLI-first and generates static HTML
-  and JSON reports.
+- **No GUI / Dashboard**: SentinelForge provides an interactive terminal menu and static HTML/JSON reports. It does not provide a graphical, web, or mouse-driven dashboard.
 
 ## 2. Environment Dependencies for Live Runs
 
@@ -57,9 +56,9 @@
 
 ## 5. Compatibility
 
-- Python 3.12+ is declared as the minimum. Verified in this environment on
-  Python 3.15.2.
-- SQLite schema v3 is additive and backward compatible with v0.1.0 and Day 1
-  v0.2.0 databases. Existing data is preserved during migration.
-- v0.2.0 adds `requests>=2.31.0` as a declared runtime dependency for the Wazuh
-  HTTP client. No other third-party runtime dependencies were added.
+- Python 3.12+ is declared as the minimum supported version.
+- SQLite schema v3 is additive and backward compatible with v0.1.0 and v0.2.0
+  databases. Existing data is preserved during migration.
+- v0.2.0 added `requests>=2.31.0` as a declared runtime dependency for the
+  Wazuh HTTP client. v0.3.1 introduces no new runtime dependencies and no
+  database schema changes.

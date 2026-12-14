@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Python**: Version 3.12 or higher (verified on Python 3.15.2)
+- **Python**: Version 3.12 or higher
 - **Git**: Installed and available on system PATH
 - **Operating System**: Windows and Linux for live discovery scenarios; macOS supported for CLI, parsing, and reporting
 - **Optional (live Wazuh only)**: reachable Wazuh Manager (`:55000`) and Indexer (`:9200`)
@@ -53,3 +53,22 @@ sentinelforge init
 ```
 
 This creates the required directories (`data/`, `reports/`, `configs/`, `scenarios/`) and initializes the local SQLite database.
+
+### 6. Launch the Interactive Menu
+
+```bash
+sentinelforge
+```
+
+With no arguments, SentinelForge opens the interactive menu. Select
+**Environment & System → System readiness check** before running simulations.
+Any argument keeps the classic CLI behavior, for example:
+
+```bash
+sentinelforge --help
+sentinelforge system check
+sentinelforge demo
+```
+
+See the [Interactive Menu Guide](interactive-menu.md) for navigation and
+workflow details.

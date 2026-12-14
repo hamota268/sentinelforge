@@ -20,6 +20,14 @@ build/
 *.swp
 *.swo
 
+# Test, lint, and type-check caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
 # Data and reports (user-generated)
 data/*.db
 data/*.db-wal

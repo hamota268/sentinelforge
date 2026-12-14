@@ -8,9 +8,9 @@ allowlists in `sentinelforge.safety`.
 
 | ID | OS | ATT&CK | Name | Command (fixed arguments) | Expected telemetry |
 |---|---|---|---|---|---|
-| `SF-WIN-001` | Windows | T1082 | System Information Discovery | `systeminfo.exe` | Sysmon Event ID 1 |
-| `SF-WIN-002` | Windows | T1033 | System Owner/User Discovery | `whoami.exe` | Sysmon Event ID 1 |
-| `SF-WIN-003` | Windows | T1016 | System Network Configuration Discovery | `ipconfig.exe /all` | Sysmon Event ID 1 |
+| `SF-WIN-001` | Windows | T1082 | System Information Discovery | `hostname.exe` | Sysmon Event ID 1 |
+| `SF-WIN-002` | Windows | T1033 | System Owner/User Discovery | `whoami.exe`, `whoami.exe /all` | Sysmon Event ID 1 |
+| `SF-WIN-003` | Windows | T1016 | System Network Configuration Discovery | `ipconfig.exe`, `ipconfig.exe /all` | Sysmon Event ID 1 |
 | `SF-WIN-004` | Windows | T1057 | Process Discovery | `tasklist.exe` | Sysmon Event ID 1 |
 | `SF-WIN-005` | Windows | T1049 | System Network Connections Discovery | `netstat.exe -ano` | Sysmon Event ID 1 |
 | `SF-LIN-001` | Linux | T1082 | Linux System Information Discovery | `uname -a`, `hostname` | auditd |

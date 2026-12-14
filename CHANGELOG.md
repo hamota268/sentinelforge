@@ -2,6 +2,31 @@
 
 All notable changes to SentinelForge will be documented in this file.
 
+## [0.3.1] - 2026-12-14 — Interactive CLI Upgrade
+
+### Added
+- **Interactive Terminal Menu** (`src/sentinelforge/interactive/`):
+  - Launched automatically when `sentinelforge` is invoked with no arguments; any argument preserves the classic Typer CLI.
+  - Twelve categories covering dashboard, system, scenarios, simulation, telemetry, validation, results, reports, Wazuh, demo, help, and explicitly unavailable roadmap items.
+  - Guided workflows with input validation, review-before-execution, progress messages, and formatted results.
+  - Two-step confirmation for live simulations and live workflows: execution approval and lab authorization.
+  - Secret-safe configuration views and error rendering.
+- **Shared Service and Runtime Layer** (`src/sentinelforge/services/`, `src/sentinelforge/runtime.py`):
+  - Presentation-free adapters over system, simulation, telemetry, validation, reporting, Wazuh, workflow, and demo operations.
+  - Shared configuration, project-root, database, and Wazuh adapter helpers.
+- **Interactive Test Coverage**:
+  - Integration tests for menu navigation, validation, dry-run and live gating, telemetry import, reporting, demo, help, unavailable entries, and secret redaction.
+  - Unit tests for prompt validation and retry behavior.
+
+### Improved
+- **CLI Usability**: The application now offers a guided default experience while retaining every existing command and flag.
+- **Documentation**: Added the [Interactive Menu Guide](docs/interactive-menu.md) and [Troubleshooting](docs/troubleshooting.md), and updated installation, usage, architecture, safety, limitations, roadmap, and README content.
+
+### Compatibility
+- The argument-driven Typer CLI, command flags, exit codes, and report formats are unchanged.
+- No database schema changes are introduced; schema v3 databases remain compatible.
+- No new runtime dependencies are required.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

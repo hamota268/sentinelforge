@@ -7,7 +7,7 @@
 [![MITRE ATT&CK](https://img.shields.io/badge/MITRE%20ATT%26CK-v14-red.svg)](https://attack.mitre.org/)
 [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 
-**Version:** `v0.2.0` · **Design:** local-first, CLI-first, SQLite-backed · **Live discovery platforms:** Windows and Linux
+**Version:** `v0.3.1` — Interactive CLI Upgrade · **Design:** local-first, menu-first, SQLite-backed · **Live discovery platforms:** Windows and Linux
 
 SentinelForge helps you validate whether your detection stack observes and alerts on the adversary techniques you expect it to. It runs reviewed, low-risk discovery simulations, ingests endpoint and SIEM telemetry, correlates events against detection criteria, and produces evidence-backed HTML/JSON reports.
 
@@ -39,6 +39,8 @@ SentinelForge is built for detection engineers, SOC analysts, and Purple Team pr
 
 The platform is local-first and does not require a cloud service. Wazuh integration is optional; file-based telemetry and the self-contained demo work without a live SIEM.
 
+SentinelForge can be operated through an interactive terminal menu (opened by running `sentinelforge` with no arguments) or through the original argument-driven CLI for automation. Both interfaces reuse the same engine functions, safety checks, storage, validation logic, and report formats.
+
 ---
 
 ## Key Capabilities
@@ -55,6 +57,7 @@ The platform is local-first and does not require a cloud service. Wazuh integrat
 - **SQLite persistence** with additive, transactional schema migrations from v1 or v2 to v3.
 - **HTML and JSON reporting** for individual runs and campaigns, with autoescaped templates.
 - **Self-contained demo mode** that uses synthetic data and requires no external SIEM.
+- **Interactive terminal menu** launched with no arguments, covering every verified command with validation, review, confirmations, progress, and results while preserving the original non-interactive CLI.
 
 ---
 
@@ -91,6 +94,7 @@ pip install -e .
 sentinelforge --version
 sentinelforge system check
 sentinelforge init
+sentinelforge
 ```
 
 ### Linux or macOS (Bash)
@@ -104,6 +108,7 @@ pip install -e .
 sentinelforge --version
 sentinelforge system check
 sentinelforge init
+sentinelforge
 ```
 
 For contributors who want to run the test suite and linters, install the optional tooling:
@@ -112,7 +117,16 @@ For contributors who want to run the test suite and linters, install the optiona
 pip install -e ".[dev]"
 ```
 
-`sentinelforge init` creates the local data, report, configuration, and scenario directories and initializes the SQLite database.
+`sentinelforge init` creates the local data, report, configuration, and scenario directories and initializes the SQLite database. Run `sentinelforge` with no arguments to open the interactive menu; any command or option uses the classic CLI.
+
+### Upgrading from v0.2.0
+
+1. Pull the latest changes and reinstall the package:
+   ```bash
+   pip install -e .
+   ```
+2. No database migration or configuration change is required. Existing schema v3 databases remain compatible.
+3. Running `sentinelforge` with no arguments now opens the interactive menu. Scripts should continue to pass explicit commands.
 
 ### Upgrading from v0.1.0
 
@@ -171,6 +185,9 @@ Configuration precedence is YAML defaults (`configs/default.yaml`) → `.env` �
 ## Quick Start
 
 ```bash
+# Launch the interactive menu (default when no arguments are given)
+sentinelforge
+
 # Initialize the local project and database
 sentinelforge init
 
@@ -185,9 +202,80 @@ sentinelforge demo
 sentinelforge run --scenario SF-LIN-004 --dry-run
 ```
 
+The interactive menu is recommended for guided work. Every command shown below
+remains available for scripts and automation.
+
 A simulation or workflow prints a **Run ID**. Use that ID when importing telemetry, collecting alerts, validating detections, and generating reports.
 
 For a full validation, continue with [Wazuh integration](#wazuh-integration), [telemetry ingestion](#telemetry-ingestion), and the [automated validation workflow](#automated-validation-workflow).
+
+---
+
+## Interactive Menu
+
+Launching SentinelForge with **no arguments** opens a numbered terminal menu:
+
+```bash
+sentinelforge
+```
+
+```text
+1  Dashboard                 Campaign counts, readiness, recent runs
+2  Environment & System      Init, readiness, configuration, database diagnostics
+3  Attack Scenarios          List, inspect, validate scenario definitions
+4  Attack Simulation         Dry-run, confirmed live runs, automated workflow
+5  Telemetry Collection      Sysmon, Wazuh, auditd imports and live alert collection
+6  Detection Validation      Manual or Wazuh-health-based correlation
+7  Results & Evidence        Runs, classifications, criteria, SHA-256 evidence
+8  Reports & Exports         Individual and campaign HTML/JSON reports
+9  Wazuh SIEM                Connection test, status, agents, alert preview
+10 Synthetic Demo            Self-contained demonstration
+11 Help & Documentation      Menu/CLI map, docs index, operating limits
+12 Roadmap — Not Available   Explicitly unavailable future capabilities
+0  Exit
+```
+
+Key behavior:
+
+- Enter a category number, then an action number. Enter `0` to go back or exit.
+- Invalid input is rejected and the prompt repeats; `Ctrl+C` exits safely.
+- Actions show review details first, then confirmation where relevant, progress
+  messages, and formatted results.
+- **Dry-run is the safe default.** Live simulations and live workflows require
+  two confirmations: one for the displayed commands, one for lab authorization.
+- Passwords are never displayed. Configuration views report `configured` or
+  `not set`, and error output is scrubbed of known secrets.
+- Roadmap entries are labeled **not available** with an explanation; they never
+  run a placeholder action.
+
+Every verified CLI capability has an equivalent menu workflow. See the
+[Interactive Menu Guide](docs/interactive-menu.md) for the full menu tree,
+workflow walkthroughs, and the complete command-to-menu parity matrix.
+
+Non-interactive usage is unchanged:
+
+```bash
+sentinelforge --help
+sentinelforge workflow run --scenario SF-WIN-001 --dry-run
+sentinelforge report campaign
+```
+
+Any argument bypasses the menu and uses the classic Typer CLI, so existing
+scripts, exit codes, and automation remain compatible.
+
+---
+
+## Project Architecture
+
+SentinelForge separates interface, orchestration, and engine responsibilities:
+
+- `sentinelforge.cli` — Typer command routing and the no-argument menu entry point.
+- `sentinelforge.interactive` — menu controller, declarative category tree, validated prompts, Rich rendering, and action handlers.
+- `sentinelforge.services` — presentation-free adapters over engine operations used by the interactive menu and the CLI demo command.
+- `sentinelforge.runtime` — shared project-root, configuration, database, and Wazuh adapter helpers.
+- Engine packages — scenarios, safety, execution, telemetry, normalization, detection, evidence, storage, and reporting.
+
+The interactive menu and CLI reuse the same engine functions, so safety checks, persistence, validation logic, and report formats stay consistent. See [Architecture & Data Flow](docs/architecture.md) for the full component map.
 
 ---
 
@@ -478,7 +566,7 @@ See [Safety Boundaries & Threat Model](docs/safety.md) for the full security mod
 - **Single-host emulation.** There is no distributed orchestration for multi-host campaigns.
 - **Time correlation depends on configuration.** Host/SIEM clock differences must be accommodated through the configured clock-skew tolerance.
 - **`NOT_DETECTED` requires healthy monitoring.** If monitoring health cannot be confirmed, the result is `INCONCLUSIVE` rather than a confirmed detection gap.
-- **No GUI or dashboard.** SentinelForge is operated through the CLI and produces HTML/JSON reports.
+- **No graphical GUI.** SentinelForge is operated through an interactive terminal menu or the CLI and produces HTML/JSON reports; there is no web dashboard or mouse UI.
 
 See [Known Limitations](docs/limitations.md) for additional details.
 
@@ -486,29 +574,22 @@ See [Known Limitations](docs/limitations.md) for additional details.
 
 ## Testing and Verification
 
-Run the test suite and static checks from the repository root:
+Install the development tooling and run the suite from the repository root:
 
 ```bash
+pip install -e ".[dev]"
 pytest -p no:cacheprovider -q
 ruff check src tests
 ruff format --check src tests
 ```
 
-### Verification Summary
+The suite covers unit and integration paths for scenario validation, simulation safety, telemetry normalization, detection correlation, evidence hashing, persistence, reporting, Wazuh adapter behavior, and the interactive menu. Wazuh and Linux `auditd` integrations are exercised with mocks and fixtures; live connectivity and live Linux execution are not verified in this release.
 
-| Check | Result |
-|---|---|
-| Automated tests | 76 collected; final QA run: **76 passed** |
-| Repeated test run | 75 passed; one intermittent environment-limited `WinError 50` failure in the sandboxed live `hostname.exe` subprocess test |
-| Ruff lint | **Clean** |
-| Ruff formatting | **45 files formatted** |
-| SQLite integrity | `PRAGMA integrity_check = ok` |
-| Schema version | **3** |
-| Existing database records | Preserved |
-| Wazuh integration | Mock/unit tested; live connectivity not verified |
-| Linux `auditd` | File-fixture tested; live system-log collection not verified |
+---
 
-The intermittent subprocess failure is specific to the restricted test environment and passes in other runs. It does not indicate a functional regression. Unverified integrations are identified explicitly and are not presented as live-tested.
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, coding guidelines, and scenario review requirements. Report security issues according to [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -516,6 +597,7 @@ The intermittent subprocess failure is specific to the restricted test environme
 
 - [Architecture & Data Flow](docs/architecture.md)
 - [Installation Guide](docs/installation.md)
+- [Interactive Menu Guide](docs/interactive-menu.md)
 - [Command Usage Guide](docs/usage.md)
 - [Discovery Scenarios](docs/scenarios.md)
 - [Linux auditd Telemetry](docs/telemetry-auditd.md)
@@ -524,6 +606,7 @@ The intermittent subprocess failure is specific to the restricted test environme
 - [SIEM & Telemetry Integration](docs/siem-integration.md)
 - [Safety Boundaries & Threat Model](docs/safety.md)
 - [Known Limitations](docs/limitations.md)
+- [Troubleshooting](docs/troubleshooting.md)
 - [Product Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 
