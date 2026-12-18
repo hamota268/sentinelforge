@@ -25,7 +25,7 @@
 - [x] Traditional argument-driven CLI retained for automation and scripting.
 - [x] Interactive integration and prompt-validation tests.
 
-## Next — SIEM & Detection Engineering Expansion
+## v0.4.0 — SIEM & Detection Engineering Expansion
 - [ ] Splunk HTTP Event Collector (HEC) and Search API adapter.
 - [ ] Elastic Security (Elasticsearch) query integration.
 - [ ] Live Linux eBPF / streaming telemetry collector (not implemented).
